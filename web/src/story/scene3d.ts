@@ -10,7 +10,7 @@ import { driverBraking, driverKm, fogAmount, overview, reveal, TRUCK_KM, truckBr
 export type StoryScene = { setProgress: (p: number) => void; resize: () => void; dispose: () => void }
 
 const TILE = 60 // metres per road.glb tile
-const TILES = 14
+const TILES = 32
 const LANE_Z = [-4.25, -7.75, -11.25] // our carriageway (keep left, travelling +X)
 const ONCOMING_Z = [4.25, 7.75, 11.25]
 const INK = new THREE.Color('#090C10')
@@ -26,7 +26,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   const scene = new THREE.Scene()
   scene.background = INK.clone()
   scene.fog = new THREE.FogExp2(INK.clone(), 0.004)
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 900)
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 4000)
 
   const draco = new DRACOLoader().setDecoderPath('/draco/')
   const gltf = new GLTFLoader().setDRACOLoader(draco)
@@ -132,17 +132,20 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     me.position.set(x, 0, LANE_Z[1])
 
     // Road tiles and lamp lights recycle around the driver.
-    const first = Math.floor((x - TILE * 3) / TILE) * TILE
+    const up = overview(p)
+    const centre = x + (TRUCK_KM * 1000 - 700 - x) * up // in the overview the road is laid around the zone
+    const first = Math.floor((centre - TILE * (3 + up * 13)) / TILE) * TILE
     tiles.forEach((tile, i) => tile.position.set(first + i * TILE, 0, 0))
     const lampFirst = Math.floor((x - 30) / 30) * 30 + 15
     lampLights.forEach((l, i) => l.position.set(lampFirst + Math.floor(i / 2) * 30, 10.4, i % 2 ? 2.55 : -2.55))
 
     const fog = fogAmount(p)
     const fogObj = scene.fog as THREE.FogExp2
-    fogObj.density = (0.004 + fog * 0.045) * (1 - 0.72 * reveal(p))
+    fogObj.density = (0.004 + fog * 0.045) * (1 - 0.72 * reveal(p)) * (1 - 0.985 * up)
     fogObj.color.copy(INK).lerp(FOG_TINT, fog)
     ;(scene.background as THREE.Color).copy(fogObj.color)
     lampLights.forEach((l) => (l.intensity = 22 - fog * 8))
+    scene.environmentIntensity = 0.6 + up * 2.4
 
     // Truck stands at km 127 once braked; before that it drives ahead at 60 to 0 km/h.
     const brake = truckBraking(p)
@@ -171,20 +174,22 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     const drawn = zoneDrawn(p)
     const len = Math.max(0.001, (TRUCK_KM - ZONE_FROM_KM) * 1000 * drawn)
     zone.scale.x = len
-    zone.position.set(TRUCK_KM * 1000 - len / 2, 0.03, -7.75)
-    zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.04, -7.75)
+    zone.position.set(TRUCK_KM * 1000 - len / 2, 0.08 + up * 0.6, -7.75)
+    zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.1 + up * 0.6, -7.75)
+    zoneEdge.scale.x = 1 + up * 20
     zone.visible = zoneEdge.visible = drawn > 0
-    zoneMat.opacity = 0.16 + 0.08 * (0.5 + 0.5 * Math.sin(t * 3))
+    zoneMat.opacity = 0.2 + up * 0.45 + 0.06 * Math.sin(t * 3) * (0.5 + 0.5 * Math.sin(t * 3))
 
     if (myBrake) myBrake.emissiveIntensity = 3 + driverBraking(p) * 16
 
     // Chase camera, low and close; chapter 4 lifts to a high view down the road so the zone can be
     // seen drawing back through the fog, then drops back behind the car for the stop.
-    const up = overview(p)
-    const camBack = 11 + fog * 2 + up * 30
-    const camUp = 3.4 + fog * 1.4 + up * 70
-    camera.position.set(x - camBack, camUp, LANE_Z[1] + 2.2 + up * 6)
-    camera.lookAt(x + 26 + up * 900, 1.2, LANE_Z[1] - 0.4)
+    const chase = new THREE.Vector3(x - 11 - fog * 2, 3.4 + fog * 1.4, LANE_Z[1] + 2.6)
+    const chaseAt = new THREE.Vector3(x + 26, 1.2, LANE_Z[1] - 3.2)
+    const high = new THREE.Vector3(TRUCK_KM * 1000 - 1500, 300, -330)
+    const highAt = new THREE.Vector3(TRUCK_KM * 1000 - 420, 0, LANE_Z[1] + 55)
+    camera.position.copy(chase.lerp(high, up))
+    camera.lookAt(chaseAt.lerp(highAt, up))
   }
 
   function frame() {

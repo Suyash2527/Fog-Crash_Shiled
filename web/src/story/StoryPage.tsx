@@ -15,6 +15,7 @@ import {
   driverKm,
   driverSpeed,
   fogAmount,
+  overview,
   FOG_FROM_KM,
   TRUCK_KM,
   truckBraking,
@@ -119,7 +120,7 @@ export function StoryPage() {
       gsap.set(q('.strip__fog'), { opacity: fogAmount(p) })
       gsap.set(q('.strip__truck'), { opacity: truckBraking(p) })
       gsap.set(q('.strip__zone'), { clipPath: `inset(0% 0% 0% ${(1 - zoneDrawn(p)) * 100}%)` })
-      gsap.set(q('.run__fog'), { opacity: fogAmount(p) * 0.85 })
+      gsap.set(q('.run__fog'), { opacity: fogAmount(p) * (0.85 - overview(p) * 0.6) })
       const c = chapterAt(p)
       setChapter((prev) => (prev === c ? prev : c))
     }
