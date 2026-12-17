@@ -1,0 +1,232 @@
+// The pinned /story scene in three.js: the Blender models (public/models) on an endless road,
+// lit by the night HDRI rendered in Blender, driven entirely by scroll progress p.
+// Loaded lazily; if it fails the SVG strip and the chapter text still tell the story.
+import * as THREE from 'three'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import { driverBraking, driverKm, fogAmount, overview, reveal, TRUCK_KM, truckBraking, ZONE_FROM_KM, zoneDrawn } from './chapters'
+
+export type StoryScene = { setProgress: (p: number) => void; resize: () => void; dispose: () => void }
+
+const TILE = 60 // metres per road.glb tile
+const TILES = 14
+const LANE_Z = [-4.25, -7.75, -11.25] // our carriageway (keep left, travelling +X)
+const ONCOMING_Z = [4.25, 7.75, 11.25]
+const INK = new THREE.Color('#090C10')
+const FOG_TINT = new THREE.Color('#1A1F26')
+
+export async function createStoryScene(canvas: HTMLCanvasElement): Promise<StoryScene> {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.85
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+
+  const scene = new THREE.Scene()
+  scene.background = INK.clone()
+  scene.fog = new THREE.FogExp2(INK.clone(), 0.004)
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 900)
+
+  const draco = new DRACOLoader().setDecoderPath('/draco/')
+  const gltf = new GLTFLoader().setDRACOLoader(draco)
+  const base = '/models/'
+  const [road, car, truck, gantry, hdr] = await Promise.all([
+    gltf.loadAsync(base + 'road.glb'),
+    gltf.loadAsync(base + 'car.glb'),
+    gltf.loadAsync(base + 'truck.glb'),
+    gltf.loadAsync(base + 'gantry.glb'),
+    new HDRLoader().loadAsync(base + 'night.hdr'),
+  ])
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  hdr.mapping = THREE.EquirectangularReflectionMapping
+  scene.environment = pmrem.fromEquirectangular(hdr).texture
+  scene.environmentIntensity = 0.6
+  hdr.dispose()
+  pmrem.dispose()
+  draco.dispose()
+
+  // Endless road: tiles are recycled around the camera; lamps carry a warm point light each.
+  const tiles: THREE.Object3D[] = []
+  for (let i = 0; i < TILES; i++) {
+    const t = road.scene.clone()
+    scene.add(t)
+    tiles.push(t)
+  }
+  const lampLights: THREE.PointLight[] = []
+  for (let i = 0; i < 8; i++) {
+    const l = new THREE.PointLight('#F2A33A', 22, 34, 1.8)
+    scene.add(l)
+    lampLights.push(l)
+  }
+
+  // Emissive materials we drive from the timeline.
+  const findMat = (root: THREE.Object3D, name: string) => {
+    let found: THREE.MeshStandardMaterial | null = null
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+      if (m && m.name === name) found = m
+    })
+    return found as THREE.MeshStandardMaterial | null
+  }
+
+  const me = car.scene
+  const myBrake = findMat(me, 'brake_light')?.clone() ?? null
+  if (myBrake) me.traverse((o) => { const m = o as THREE.Mesh; if ((m.material as THREE.Material)?.name === 'brake_light') m.material = myBrake })
+  scene.add(me)
+  const headBeam = new THREE.SpotLight('#FFE8C2', 260, 90, 0.38, 0.6, 1.6)
+  headBeam.position.set(2.2, 0.7, 0)
+  headBeam.target.position.set(30, 0, 0)
+  me.add(headBeam, headBeam.target)
+
+  const lorry = truck.scene
+  const lorryBrake = findMat(lorry, 'brake_light')
+  const lorryGlow = new THREE.PointLight('#FF4A3D', 0, 18, 2)
+  lorryGlow.position.set(-5.5, 1.2, 0)
+  lorry.add(lorryGlow)
+  scene.add(lorry)
+
+  const sign = gantry.scene
+  scene.add(sign)
+
+  // Other traffic: same-direction cars and oncoming headlights, positioned relative to the driver.
+  const paints = ['#3B4450', '#8A9099', '#20262E', '#5E6670']
+  const traffic = [0, 1, 2, 3].map((i) => {
+    const c = car.scene.clone(true)
+    const paint = findMat(c, 'car_paint')?.clone()
+    if (paint) {
+      paint.color.set(paints[i])
+      c.traverse((o) => { const m = o as THREE.Mesh; if ((m.material as THREE.Material)?.name === 'car_paint') m.material = paint })
+    }
+    scene.add(c)
+    return c
+  })
+  const oncoming = [0, 1, 2].map(() => {
+    const c = car.scene.clone(true)
+    c.rotation.y = Math.PI
+    scene.add(c)
+    return c
+  })
+
+  // The danger zone: a hazard-red strip on our carriageway, drawn back from the truck. It ignores
+  // fog on purpose: the driver cannot see the stop, but the system can.
+  const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF4A3D', transparent: true, opacity: 0.32, fog: false, depthWrite: false })
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 11.5), zoneMat)
+  zone.rotation.x = -Math.PI / 2
+  zone.position.y = 0.03
+  scene.add(zone)
+  const zoneEdgeMat = new THREE.MeshBasicMaterial({ color: '#FF4A3D', fog: false })
+  const zoneEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 11.5), zoneEdgeMat)
+  zoneEdge.rotation.x = -Math.PI / 2
+  zoneEdge.position.y = 0.04
+  scene.add(zoneEdge)
+
+  let progress = 0
+  let raf = 0
+  let dirty = true
+  const timer = new THREE.Timer()
+
+  function layout(p: number, t: number) {
+    const km = driverKm(p)
+    const x = km * 1000 // world metres along the road
+    me.position.set(x, 0, LANE_Z[1])
+
+    // Road tiles and lamp lights recycle around the driver.
+    const first = Math.floor((x - TILE * 3) / TILE) * TILE
+    tiles.forEach((tile, i) => tile.position.set(first + i * TILE, 0, 0))
+    const lampFirst = Math.floor((x - 30) / 30) * 30 + 15
+    lampLights.forEach((l, i) => l.position.set(lampFirst + Math.floor(i / 2) * 30, 10.4, i % 2 ? 2.55 : -2.55))
+
+    const fog = fogAmount(p)
+    const fogObj = scene.fog as THREE.FogExp2
+    fogObj.density = (0.004 + fog * 0.045) * (1 - 0.72 * reveal(p))
+    fogObj.color.copy(INK).lerp(FOG_TINT, fog)
+    ;(scene.background as THREE.Color).copy(fogObj.color)
+    lampLights.forEach((l) => (l.intensity = 22 - fog * 8))
+
+    // Truck stands at km 127 once braked; before that it drives ahead at 60 to 0 km/h.
+    const brake = truckBraking(p)
+    const truckX = TRUCK_KM * 1000 - (1 - brake) * 140
+    lorry.position.set(truckX, 0, LANE_Z[1])
+    if (lorryBrake) lorryBrake.emissiveIntensity = 2 + brake * 14
+    lorryGlow.intensity = brake * 40
+
+    sign.position.set(126.25 * 1000, 0, -1.2) // spans our carriageway; the sign already faces -X
+
+    // Traffic: drifts relative to the driver, leaves before the queue.
+    const flowing = 1 - Math.min(1, Math.max(0, (p - 0.55) / 0.15))
+    traffic.forEach((c, i) => {
+      const lane = LANE_Z[[0, 2, 0, 2][i]]
+      const rel = [24, -18, 60, 38][i] + Math.sin(t * 0.25 + i) * 2 + (1 - flowing) * 400
+      c.position.set(x + rel, 0, lane)
+      c.visible = flowing > 0.02
+    })
+    oncoming.forEach((c, i) => {
+      const span = 400
+      const rel = ((((-x * 2 - i * 137) % span) + span) % span) - 120
+      c.position.set(x + rel, 0, ONCOMING_Z[i])
+    })
+
+    // Zone draws back from the truck towards ZONE_FROM_KM.
+    const drawn = zoneDrawn(p)
+    const len = Math.max(0.001, (TRUCK_KM - ZONE_FROM_KM) * 1000 * drawn)
+    zone.scale.x = len
+    zone.position.set(TRUCK_KM * 1000 - len / 2, 0.03, -7.75)
+    zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.04, -7.75)
+    zone.visible = zoneEdge.visible = drawn > 0
+    zoneMat.opacity = 0.16 + 0.08 * (0.5 + 0.5 * Math.sin(t * 3))
+
+    if (myBrake) myBrake.emissiveIntensity = 3 + driverBraking(p) * 16
+
+    // Chase camera, low and close; chapter 4 lifts to a high view down the road so the zone can be
+    // seen drawing back through the fog, then drops back behind the car for the stop.
+    const up = overview(p)
+    const camBack = 11 + fog * 2 + up * 30
+    const camUp = 3.4 + fog * 1.4 + up * 70
+    camera.position.set(x - camBack, camUp, LANE_Z[1] + 2.2 + up * 6)
+    camera.lookAt(x + 26 + up * 900, 1.2, LANE_Z[1] - 0.4)
+  }
+
+  function frame() {
+    raf = requestAnimationFrame(frame)
+    timer.update()
+    const t = timer.getElapsed()
+    if (!dirty && document.hidden) return
+    layout(progress, t)
+    renderer.render(scene, camera)
+    dirty = false
+  }
+
+  function resize() {
+    const w = canvas.clientWidth
+    const h = canvas.clientHeight
+    if (!w || !h) return
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.fov = w / h < 0.8 ? 58 : 42
+    camera.updateProjectionMatrix()
+    dirty = true
+  }
+
+  const ro = new ResizeObserver(resize)
+  ro.observe(canvas)
+  resize()
+  frame()
+
+  return {
+    setProgress(p) {
+      progress = p
+      dirty = true
+    },
+    resize,
+    dispose() {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      renderer.dispose()
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        m.geometry?.dispose()
+      })
+    },
+  }
+}

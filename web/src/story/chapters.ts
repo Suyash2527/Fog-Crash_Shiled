@@ -61,7 +61,7 @@ const BRAKE_FROM = 0.8 // chapter 5 starts here; the driver brakes through it
 /** Driver position in km. Cruises 110 to 126.4 through chapters 1 to 4, then brakes to a stop. */
 export function driverKm(p: number): number {
   const q = clamp(p)
-  const cruiseEnd = 126.4
+  const cruiseEnd = 125.2
   if (q < BRAKE_FROM) return 110 + (cruiseEnd - 110) * (q / BRAKE_FROM)
   const u = (q - BRAKE_FROM) / (1 - BRAKE_FROM)
   return cruiseEnd + (STOP_KM - cruiseEnd) * (1 - (1 - u) ** 2)
@@ -104,4 +104,17 @@ export function driverBraking(p: number): number {
   const q = clamp(p)
   if (q < BRAKE_FROM) return 0
   return q > 0.995 ? 0.6 : 1
+}
+
+/** Chapter 4 cuts to a high view so the zone can be seen drawing back through the fog. 0 to 1. */
+export function overview(p: number): number {
+  const up = clamp((p - 0.6) / 0.05)
+  const down = clamp((p - 0.8) / 0.06)
+  const s = (t: number) => t * t * (3 - 2 * t)
+  return s(up) * (1 - s(down))
+}
+
+/** The stopped truck comes out of the fog as the driver pulls up, 0 to 1. */
+export function reveal(p: number): number {
+  return clamp((p - 0.93) / 0.07)
 }
