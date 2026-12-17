@@ -69,6 +69,30 @@ npm test                                                  # Vitest (19 tests)
 # screen (tap Start drive to allow sound). Locally the whole pipeline runs inside the simulator.
 ```
 
+### On Windows (PowerShell)
+
+Install [Git](https://git-scm.com/download/win), [Python 3.12](https://www.python.org/downloads/) (tick "Add python.exe to PATH") and [Node 20 LTS](https://nodejs.org). Then:
+
+```powershell
+git clone -b claude/project-thread-b6lxjl https://github.com/Suyash2527/Fog-Crash_Shiled.git
+cd Fog-Crash_Shiled
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r backend\requirements-dev.txt
+.venv\Scripts\python -m pytest backend\tests -q          # 102 tests
+
+# Window 1: the simulator (leave it running)
+cd backend
+..\.venv\Scripts\python -m functions.simulator.serve --port 8787 --paused
+
+# Window 2: the web app (leave it running)
+cd web
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:5173 (control room, press **Start**) and http://localhost:5173/drive on the same PC or a phone on the same Wi-Fi (run `npm run dev -- --host` and use the PC's IP) for the driver screen. If PowerShell blocks `npm`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 Without a maps key the map draws on a plain dark canvas; after `deploy.sh` it uses Amazon Location's dark Monochrome style.
 
 Other handy commands (from `backend/`):
