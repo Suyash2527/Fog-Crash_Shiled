@@ -40,6 +40,7 @@ WINDOW_S = 10
 HAZARD_MAX_KMH = 30.0
 HAZARD_DROP_FRACTION = 0.40
 HISTORY_S = 60
+FREE_FLOW_KMH = 80.0  # assumed previous average for a segment with no recent traffic (an empty road flows freely)
 CLEAR_MIN_KMH = 50.0
 CLEAR_HOLD_S = 30
 
