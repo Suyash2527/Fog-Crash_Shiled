@@ -14,8 +14,6 @@
     "models:compress": "for m in road car truck gantry; do npx -y @gltf-transform/cli@4 optimize public/models/$m.glb public/models/$m.glb --compress draco --texture-compress false --simplify false --join true --instance false --flatten false; done"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/overpass": "^5.3.1",
