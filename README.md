@@ -71,7 +71,9 @@ npm test                                                  # Vitest (19 tests)
 
 ### On Windows (PowerShell)
 
-Install [Git](https://git-scm.com/download/win), [Python 3.12](https://www.python.org/downloads/) (tick "Add python.exe to PATH") and [Node 20 LTS](https://nodejs.org). Then:
+**One command:** install [Git](https://git-scm.com/download/win), clone the repo, and double-click `scripts\windows-setup.cmd` (or run `powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1`). It installs Python 3.12 and Node 20 with winget if they are missing, runs the tests, starts the simulator and the web app in two windows, and opens both screens.
+
+By hand: install [Python 3.12](https://www.python.org/downloads/) (tick "Add python.exe to PATH") and [Node 20 LTS](https://nodejs.org), then:
 
 ```powershell
 git clone -b claude/project-thread-b6lxjl https://github.com/Suyash2527/Fog-Crash_Shiled.git

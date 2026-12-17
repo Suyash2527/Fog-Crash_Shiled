@@ -1,0 +1,60 @@
+# Fog Crash Shield: one-command local demo on Windows (no AWS).
+# From the repo folder in PowerShell:
+#   powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1
+# First run installs what is missing (Python 3.12, Node 20 LTS) with winget, sets up the
+# backend and web app, then starts the simulator and the web app in two windows and opens the
+# browser. Later runs skip the installs and just start everything.
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+function Have($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
+function Refresh-Path {
+  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+function Install-IfMissing($check, $wingetId, $name) {
+  if (& $check) { Write-Host "OK  $name" -ForegroundColor Green; return }
+  if (-not (Have winget)) { throw "$name is missing and winget is not available. Install $name by hand, then run this again." }
+  Write-Host "Installing $name ..." -ForegroundColor Yellow
+  winget install --id $wingetId -e --accept-source-agreements --accept-package-agreements
+  Refresh-Path
+  if (-not (& $check)) { throw "$name installed but not on PATH yet. Close PowerShell, open a new one, and run this again." }
+}
+
+function Py312 { (Have py) -and ((& py -3.12 --version 2>$null) -match '3\.1[2-9]') }
+function Node20 { (Have node) -and ([int]((& node --version) -replace '^v(\d+).*', '$1') -ge 20) }
+
+Write-Host "`n== Fog Crash Shield setup ==" -ForegroundColor Cyan
+Install-IfMissing { Py312 } 'Python.Python.3.12' 'Python 3.12'
+Install-IfMissing { Node20 } 'OpenJS.NodeJS.LTS' 'Node.js 20+'
+
+# Backend
+if (-not (Test-Path '.venv\Scripts\python.exe')) {
+  Write-Host 'Creating Python environment ...'
+  py -3.12 -m venv .venv
+}
+& .venv\Scripts\python.exe -m pip install -q --upgrade pip
+& .venv\Scripts\python.exe -m pip install -q -r backend\requirements-dev.txt
+Write-Host 'Running backend tests ...'
+& .venv\Scripts\python.exe -m pytest backend\tests -q
+if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed; see above.' }
+
+# Web
+Push-Location web
+if (-not (Test-Path 'node_modules')) { Write-Host 'Installing web packages ...'; npm install }
+if (-not (Test-Path '.env.local')) { Copy-Item .env.example .env.local }
+Pop-Location
+
+# Start both servers in their own windows (close a window to stop it)
+$py = Join-Path $Root '.venv\Scripts\python.exe'
+Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\backend'; `$host.UI.RawUI.WindowTitle='FCS simulator'; & '$py' -m functions.simulator.serve --port 8787 --paused"
+Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\web'; `$host.UI.RawUI.WindowTitle='FCS web'; npm run dev -- --port 5173 --strictPort"
+
+Write-Host 'Waiting for the web app ...'
+for ($i = 0; $i -lt 60; $i++) {
+  try { Invoke-WebRequest -UseBasicParsing http://localhost:5173 -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep 1 }
+}
+Start-Process 'http://localhost:5173'
+Start-Process 'http://localhost:5173/drive'
+Write-Host "`nReady. Control room: http://localhost:5173 (press Start). Driver screen: http://localhost:5173/drive (tap Start drive)." -ForegroundColor Green
+Write-Host 'To stop: close the two windows named FCS simulator and FCS web.'
