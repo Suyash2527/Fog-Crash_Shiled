@@ -1,0 +1,103 @@
+/* Fog Crash Shield design tokens: "Night expressway control room". See docs/PLAN.md, Phase 4. */
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #090c10;
+  --color-asphalt: #11151b;
+  --color-line: #1e252e;
+  --color-text: #e6ebf0;
+  --color-muted: #7d8895;
+  --color-sodium: #f2a33a;
+  --color-hazard: #ff4a3d;
+  --color-clear: #39d39b;
+  --color-fog: rgba(200, 210, 220, 0.1);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+:root {
+  --ink: #090c10;
+  --asphalt: #11151b;
+  --line: #1e252e;
+  --text: #e6ebf0;
+  --muted: #7d8895;
+  --sodium: #f2a33a;
+  --hazard: #ff4a3d;
+  --clear: #39d39b;
+  --fog: rgba(200, 210, 220, 0.1);
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(9, 12, 16, 0.7) !important;
+  color: var(--muted);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--muted) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none !important;
+  }
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.live-dot {
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+.vignette {
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(9, 12, 16, 0.65) 100%);
+}
+.km-label {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.km-label--hot {
+  color: var(--text);
+}
+.fog-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.fog-label span:first-child {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: rgba(200, 210, 220, 0.75);
+}
+.fog-label span:last-child {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: 84px !important;
+  }
+}
