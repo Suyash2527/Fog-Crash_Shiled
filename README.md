@@ -4,20 +4,25 @@
 
 Built during **Winter Hacks 2026** (17 to 20 Dec 2026) by team **CodeVerse**.
 
-> Status: in progress. **Phase 1 (cars on a live map) is built**; the AWS stack is written but not yet deployed. Full plan: [`docs/PLAN.md`](docs/PLAN.md).
+> Status: **MVP built and tested locally** (Phases 1 to 4: live map, slowdown detection, danger zones, spoken driver warnings in English and Hindi, demo controls). The AWS stack is written and linted; first deploy is Saturday 19 Dec. The UI is deliberately simple for now. Plan: [`docs/PLAN.md`](docs/PLAN.md). Data and sources: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
-![Control room: 50 vehicles on the Yamuna Expressway, the fog stretch from km 120 to 135](docs/img/control-room.png)
+![Control room: two danger zones open at km 127, the test driver being warned 200 m out](docs/img/mvp-control-room.png)
+
+<img src="docs/img/mvp-driver.png" alt="Driver screen: Slow to 20" width="240">
 
 ## The problem
 
-Every winter, dense fog on north Indian expressways turns one sudden stop into a pile-up: drivers behind cannot see the stopped traffic until they are a few metres from it. Fog Crash Shield spots the slowdown from live traffic, turns it into a danger zone on the carriageway, and tells each approaching driver how fast they can safely go for the visibility they have.
+In 2025, crashes in fog or mist killed **17,015 people in India**, 45 deaths for every 100 crashes against 37 for crashes overall (MoRTH, *Road Accidents in India 2025*). On 16 December 2025 a fog pile-up at milestone 127 of the Yamuna Expressway killed at least 13 people; the road still has no fog sensors or early warning, only a blanket winter speed cut. Drivers behind a sudden stop cannot see it until they are a few metres away. Fog Crash Shield spots the slowdown from live traffic, turns it into a danger zone on the carriageway, and tells each approaching driver how fast they can safely go for the visibility they have.
 
 ## How it works
 
 ```
-Simulator (50 cars, 1 Hz) ──► Kinesis fcs-cars ──► Lambda fan-out ──► AppSync Events /fcs/cars ──► Browser map (MapLibre on Amazon Location)
-                                   │
-                                   └──► (Phase 2) Lambda detector, 10 s tumbling window ──► Kinesis fcs-hazards ──► Location geofence ──► driver warning
+Simulator (50 cars, 1 Hz) ──► Kinesis fcs-cars ─┬─► fcs-fanout ──────────────────────────────► AppSync /fcs/cars ──► control-room map
+                                                ├─► fcs-detector (10 s tumbling window) ──► Kinesis fcs-hazards
+                                                │        └─► fcs-hazard ──► Location geofence fcs-zones ──► AppSync /fcs/hazards
+                                                └─► fcs-driver (driver car only) ──► ForecastGeofenceEvents + Polly ──► AppSync /fcs/driver ──► phone
+                                                         └─► DynamoDB DRIVER/ADVISORY ──► the simulated driver slows down
+fcs-control (Function URL) ──► start / pause / reset / fog / language
 ```
 
 | AWS service | What it does here | Phase |
@@ -29,14 +34,17 @@ Simulator (50 cars, 1 Hz) ──► Kinesis fcs-cars ──► Lambda fan-out �
 | Amazon DynamoDB | `fcs-state`: scenario run / pause / stop and detector history | 1 |
 | Amazon S3 | `fcs-audio-*`: Polly voice clips (7-day lifecycle) | 1 (empty until 3) |
 | AWS Amplify Hosting | Hosts the web app | 1 |
-| Lambda tumbling windows, Location geofences + `ForecastGeofenceEvents`, Amazon Polly | Detection, danger zones and the spoken warning | 2 and 3 |
+| Lambda tumbling windows (`fcs-detector`) | 500 m segments, opens a zone under 30 km/h and 40% below the last minute | 2 |
+| Location geofences (`fcs-hazard`) | One carriageway polygon per danger zone | 2 |
+| Location `ForecastGeofenceEvents` + Amazon Polly (`fcs-driver`) | Distance to the zone ahead, safe speed for the visibility, voice in English or Hindi (Kajal) | 3 |
+| Lambda Function URL (`fcs-control`) | Demo controls behind a shared token | 4 |
 
 ## The scenario
 
 - 50 vehicles: 35 on the Agra to Noida carriageway (`N`), 15 on Noida to Agra (`S`). Buses and trucks 60 to 80 km/h, cars 80 to 100 km/h.
 - Fog with 40 m visibility from km 120 to km 135.
 - At minute 3 a truck brakes hard to a stop at km 127 on the `N` side, blocking the carriageway for 4 minutes. Traffic behind it piles up within a minute.
-- The test driver (white ring on the map) starts 5 km behind the truck at 90 km/h. Without a warning it drives straight into the queue; Phase 3 slows it down in time.
+- The test driver (white ring on the map) starts 5 km behind the truck at 90 km/h. The first zone opens 10 s after the stop, the driver hears "Fog crash ahead in 2500 metres. Slow to 20." and coasts down to 20 km/h before the zone edge.
 - Car following keeps a 2-second gap, brakes up to 6 m/s² and accelerates up to 1.5 m/s². Every number lives in [`backend/fcs/config.py`](backend/fcs/config.py).
 
 ## Run it locally (no AWS needed)
@@ -47,7 +55,7 @@ Requirements: Python 3.12+, Node 20+.
 # 1. Backend: tests and the simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-pytest backend/tests -q                                   # 30 tests
+pytest backend/tests -q                                   # 102 tests
 
 # 2. Live local feed: the scenario at 1 Hz as Server-Sent Events
 cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 5 to fast-forward
@@ -56,7 +64,9 @@ cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 
 cd web && npm install
 cp .env.example .env.local                                # sets VITE_LOCAL_FEED
 npm run dev                                               # http://localhost:5173
-npm test                                                  # Vitest, incl. "reconnects with capped backoff"
+npm test                                                  # Vitest (19 tests)
+# open http://localhost:5173 for the control room and http://localhost:5173/drive for the driver
+# screen (tap Start drive to allow sound). Locally the whole pipeline runs inside the simulator.
 ```
 
 Without a maps key the map draws on a plain dark canvas; after `deploy.sh` it uses Amazon Location's dark Monochrome style.
@@ -90,12 +100,13 @@ Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. We deploy
 
 ```
 backend/fcs/          shared pure-Python package (config, road maths, models, simulator, AppSync publish)
-backend/functions/    thin Lambdas: simulator, fanout (+ a local SSE server for demos)
+backend/functions/    thin Lambdas: simulator, fanout, detector, hazard, driver, control (+ a local SSE server)
 backend/tests/        pytest
 infra/                SAM template and config
 scripts/              build_road, deploy, deploy_web, status
 web/                  Vite + React + TypeScript + Tailwind 4 + MapLibre GL
 docs/PLAN.md          the build plan, phase by phase
+docs/RESEARCH.md      crash data, thresholds and their sources
 ```
 
 ## Credits
