@@ -82,7 +82,7 @@ bash scripts/status.sh        # stack, streams, scenario state, fan-out logs
 bash scripts/deploy_web.sh    # Amplify Hosting manual deploy, prints the live URL
 ```
 
-Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. Expected spend for the whole event is $5 to $25; the two Kinesis shards (about $0.72 a day together) are the main standing cost.
+Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. We deploy only for the Saturday-Sunday demo window and remove everything with `bash scripts/teardown.sh`; see [`docs/COST.md`](docs/COST.md) (expected $1 to $5).
 
 > The road line in the repo is an approximate offline trace (`build_road.py --offline`, about 153 km) so the app runs before any AWS call. Rebuild it from Amazon Location Routes before the demo; the real expressway is about 165 km.
 

@@ -71,7 +71,7 @@ The first run creates the Amplify app and redeploys the stack once so the maps k
 bash scripts/sim.sh stop         # stops the simulator; nothing else runs on its own
 ```
 
-Standing cost while deployed is roughly $1 a day, mostly the two Kinesis shards. To remove everything: `sam delete --stack-name fog-crash-shield --region ap-south-1`, then delete the Amplify app `fcs-web`.
+Standing cost while deployed is under $1 a day, almost all of it the two Kinesis shards. Once the video is uploaded, remove everything with `bash scripts/teardown.sh`. See [`COST.md`](COST.md).
 
 ## If something fails
 
