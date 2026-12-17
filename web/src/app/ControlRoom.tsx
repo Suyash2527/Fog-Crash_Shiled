@@ -1,6 +1,7 @@
 // Control room: the live map, scenario controls, danger zones, what the test driver hears, and
-// the AWS pipeline as it fires. Kept deliberately simple for now; the full design comes later.
+// the AWS pipeline as it fires. Styled as a night control room; see docs/PLAN.md, Phase 4.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import { MapView, type MapApi } from '../map/MapView'
 import { isCarsEvent } from '../map/layers/cars'
@@ -103,24 +104,25 @@ export function ControlRoom() {
     <div className="relative h-full w-full overflow-hidden bg-ink text-text">
       <MapView onReady={(a) => (api.current = a)} />
 
-      <header className="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line bg-ink/90 px-4 py-2.5">
-        <h1 className="text-[15px] font-semibold">Fog Crash Shield</h1>
-        <span className="hidden text-xs text-muted sm:inline">Yamuna Expressway, Greater Noida to Agra</span>
-        <span className="ml-auto flex items-center gap-2 text-xs" aria-live="polite">
+      <header className="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-ink/90 px-4 py-3">
+        <h1 className="font-display text-base font-extrabold">Fog Crash Shield</h1>
+        <span className="hidden text-sm text-muted md:inline">Yamuna Expressway · Greater Noida to Agra</span>
+        <span className="ml-auto flex items-center gap-2 text-sm text-muted" aria-live="polite">
           <span className={`inline-block h-2 w-2 rounded-full ${live ? 'bg-clear' : 'bg-muted'}`} />
           {live ? 'Live' : status === 'retrying' ? 'Reconnecting' : 'Waiting'} · {SOURCE_LABEL[source]}
         </span>
-        <span className="num text-sm" title="Scenario clock">{scn ? clock(scn.elapsed_s) : '--:--'}</span>
-        <Link to="/drive" className="rounded border border-sodium px-2.5 py-1 text-xs text-sodium hover:bg-sodium hover:text-ink">
-          Driver screen
-        </Link>
+        <span className="num text-base" title="Scenario clock">{scn ? clock(scn.elapsed_s) : '--:--'}</span>
+        <nav className="flex gap-4 text-sm">
+          <Link to="/story" className="text-muted transition-colors hover:text-text">Story</Link>
+          <Link to="/drive" className="text-sodium underline-offset-4 hover:underline">Driver screen</Link>
+        </nav>
       </header>
 
-      <aside className="absolute bottom-3 right-3 top-[56px] flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-2 overflow-y-auto">
+      <aside className="absolute bottom-3 right-3 top-16 flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-2 overflow-y-auto">
         <Box title="Scenario">
           {canControl ? (
-            <div className="space-y-2 p-3">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="space-y-3 p-3">
+              <div className="flex flex-wrap gap-2">
                 {scn?.status === 'RUNNING' && <Btn onClick={() => run('pause')}>Pause</Btn>}
                 {scn?.status === 'PAUSED' && <Btn onClick={() => run('resume')}>Resume</Btn>}
                 {(!scn || scn.status === 'IDLE' || scn.status === 'FINISHED' || scn.status === 'STOPPED') && (
@@ -128,10 +130,10 @@ export function ControlRoom() {
                 )}
                 <Btn onClick={() => run('reset')}>Reset</Btn>
               </div>
-              <label className="flex items-center justify-between gap-2 text-xs text-muted">
+              <label className="flex items-center justify-between gap-2 text-sm text-muted">
                 Fog visibility
                 <select
-                  className="rounded border border-line bg-ink px-2 py-1 text-text"
+                  className="rounded-sm border border-line bg-ink px-2 py-1 text-text"
                   value={scn?.fog.visibility_m ?? 40}
                   onChange={(e) => scn && run('fog', { ...scn.fog, visibility_m: Number(e.target.value) })}
                 >
@@ -139,39 +141,39 @@ export function ControlRoom() {
                 </select>
               </label>
               {source === 'local' && (
-                <label className="flex items-center justify-between gap-2 text-xs text-muted">
+                <label className="flex items-center justify-between gap-2 text-sm text-muted">
                   Speed
-                  <select className="rounded border border-line bg-ink px-2 py-1 text-text" value={scn?.speed ?? 1} onChange={(e) => run('speed', { x: Number(e.target.value) })}>
+                  <select className="rounded-sm border border-line bg-ink px-2 py-1 text-text" value={scn?.speed ?? 1} onChange={(e) => run('speed', { x: Number(e.target.value) })}>
                     {[1, 2, 5, 10].map((v) => <option key={v} value={v}>{v}×</option>)}
                   </select>
                 </label>
               )}
-              <label className="flex items-center justify-between gap-2 text-xs text-muted">
+              <label className="flex items-center justify-between gap-2 text-sm text-muted">
                 Driver language
-                <select className="rounded border border-line bg-ink px-2 py-1 text-text" value={scn?.lang ?? 'en'} onChange={(e) => run('lang', { lang: e.target.value })}>
+                <select className="rounded-sm border border-line bg-ink px-2 py-1 text-text" value={scn?.lang ?? 'en'} onChange={(e) => run('lang', { lang: e.target.value })}>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी</option>
                 </select>
               </label>
               {demoToken.needed() && <TokenField />}
-              <div className="num text-[11px] text-muted">
+              <div className="num text-sm text-muted">
                 {scn ? `${scn.status} · ${clock(scn.elapsed_s)} / ${clock(scn.duration_s)} · truck brakes at ${clock(scn.trigger_at_s)}` : 'No state yet'}
               </div>
-              {err && <div className="text-xs text-hazard">{err}</div>}
+              {err && <div className="text-sm text-hazard">{err}</div>}
             </div>
           ) : (
-            <p className="p-3 text-xs text-muted">No control endpoint. Run the local simulator or deploy the stack.</p>
+            <p className="p-3 text-sm text-muted">No control endpoint. Run the local simulator or deploy the stack.</p>
           )}
         </Box>
 
         <Box title={`Danger zones (${zones.size})`}>
           {zones.size === 0 ? (
-            <p className="p-3 text-xs text-muted">None. The detector opens one when traffic in a 500 m segment drops below 30 km/h.</p>
+            <p className="p-3 text-sm text-muted">None. The detector opens one when traffic in a 500 m segment drops below 30 km/h.</p>
           ) : (
             [...zones.values()].map((z) => (
-              <button key={z.zone_id} type="button" onClick={() => api.current?.flyToKm(z.km)} className="flex w-full items-center justify-between border-t border-line px-3 py-2 text-left first:border-t-0 hover:bg-line/50">
+              <button key={z.zone_id} type="button" onClick={() => api.current?.flyToKm(z.km)} className="flex w-full items-center justify-between border-t border-line px-3 py-2 text-left transition-colors first:border-t-0 hover:bg-line/50">
                 <span className="text-sm text-hazard">{z.zone_id}</span>
-                <span className="num text-xs text-muted">km {z.km_lo.toFixed(1)}–{z.km_hi.toFixed(1)} · {z.speed_kmh.toFixed(0)} km/h</span>
+                <span className="num text-sm text-muted">km {z.km_lo.toFixed(1)}–{z.km_hi.toFixed(1)} · {z.speed_kmh.toFixed(0)} km/h</span>
               </button>
             ))
           )}
@@ -180,7 +182,7 @@ export function ControlRoom() {
         <Box title="Test driver">
           <div className="p-3 text-sm">
             {stats?.driver ? (
-              <button type="button" className="num mb-1 text-xs text-muted hover:text-text" onClick={() => api.current?.follow('driver')}>
+              <button type="button" className="num mb-1 text-sm text-muted hover:text-text" onClick={() => api.current?.follow('driver')}>
                 km {stats.driver.km.toFixed(2)} · {stats.driver.speed_kmh.toFixed(0)} km/h · visibility {stats.driver.visibility_m} m (follow)
               </button>
             ) : null}
@@ -193,31 +195,39 @@ export function ControlRoom() {
         </Box>
 
         <Box title="Pipeline">
-          <div className="flex flex-wrap gap-1.5 p-3">
-            {STAGES.map((s) => {
+          <ol className="num grid grid-cols-1 p-3 text-sm">
+            {STAGES.map((s, i) => {
               const hot = pulse[s] && now - pulse[s] < 1500
               return (
-                <span key={s} className={`rounded border px-2 py-0.5 text-[11px] ${hot ? 'border-clear text-clear' : 'border-line text-muted'}`}>
-                  {STAGE_LABEL[s]}
-                </span>
+                <li key={s} className="flex items-center gap-3 py-1">
+                  <span className="w-6 text-muted">{String(i + 1).padStart(2, '0')}</span>
+                  <span className={`h-px flex-1 origin-left transition-transform duration-300 ${hot ? 'scale-x-100 bg-sodium' : 'scale-x-50 bg-line'}`} />
+                  <span className={hot ? 'text-sodium' : 'text-muted'}>{STAGE_LABEL[s]}</span>
+                </li>
               )
             })}
-          </div>
+          </ol>
         </Box>
 
         <Box title="Events">
-          <ol className="max-h-56 overflow-y-auto text-xs">
+          <ol className="max-h-56 overflow-y-auto text-sm">
             {log.length === 0 && <li className="p-3 text-muted">Nothing yet.</li>}
             {log.map((l) => (
-              <li key={l.id} className="border-t border-line px-3 py-1.5 first:border-t-0">
+              <motion.li
+                key={l.id}
+                className="border-t border-line px-3 py-2 first:border-t-0"
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              >
                 <span className={l.tone === 'hazard' ? 'text-hazard' : l.tone === 'clear' ? 'text-clear' : 'text-sodium'}>{l.text}</span>
-              </li>
+              </motion.li>
             ))}
           </ol>
         </Box>
 
         <Box title="Traffic">
-          <div className="num grid grid-cols-2 gap-2 p-3 text-xs">
+          <div className="num grid grid-cols-2 gap-2 p-3 text-sm">
             <span className="text-muted">To Noida</span><span>{stats ? `${stats.north.mean.toFixed(0)} km/h` : '–'}</span>
             <span className="text-muted">To Agra</span><span>{stats ? `${stats.south.mean.toFixed(0)} km/h` : '–'}</span>
             <span className="text-muted">Stopped</span><span className={stats?.stopped ? 'text-hazard' : ''}>{stats?.stopped ?? '–'}</span>
@@ -227,8 +237,8 @@ export function ControlRoom() {
       </aside>
 
       {source === 'none' && !stats && (
-        <div className="absolute left-1/2 top-1/2 w-[min(440px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded border border-line bg-asphalt p-5 text-sm leading-relaxed text-muted">
-          <p className="mb-2 font-medium text-text">No live feed yet</p>
+        <div className="absolute left-4 top-24 w-[min(440px,calc(100vw-32px))] rounded border border-line bg-asphalt p-6 text-base leading-relaxed text-muted md:left-8">
+          <h2 className="mb-3 text-xl text-text">No live feed yet.</h2>
           Start the local simulator with <code className="num text-sodium">python -m functions.simulator.serve</code> and set{' '}
           <code className="num text-sodium">VITE_LOCAL_FEED=http://localhost:8787/events</code> in <code className="num">web/.env.local</code>, or deploy to AWS.
         </div>
@@ -240,7 +250,7 @@ export function ControlRoom() {
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded border border-line bg-asphalt/95">
-      <h2 className="border-b border-line px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{title}</h2>
+      <h2 className="num border-b border-line px-3 py-2 text-sm font-normal tracking-normal text-muted">{title}</h2>
       {children}
     </section>
   )
@@ -251,7 +261,7 @@ function Btn({ children, onClick, primary }: { children: ReactNode; onClick: () 
     <button
       type="button"
       onClick={onClick}
-      className={`rounded px-3 py-1 text-xs ${primary ? 'bg-sodium text-ink hover:brightness-110' : 'border border-line text-text hover:bg-line'}`}
+      className={`rounded-sm px-3 py-1 text-sm transition-colors ${primary ? 'bg-sodium font-medium text-ink hover:brightness-110' : 'border border-line text-text hover:bg-line'}`}
     >
       {children}
     </button>
@@ -261,7 +271,7 @@ function Btn({ children, onClick, primary }: { children: ReactNode; onClick: () 
 function TokenField() {
   const [v, setV] = useState(demoToken.get())
   return (
-    <label className="flex items-center justify-between gap-2 text-xs text-muted">
+    <label className="flex items-center justify-between gap-2 text-sm text-muted">
       Demo token
       <input
         type="password"
@@ -270,7 +280,7 @@ function TokenField() {
           setV(e.target.value)
           demoToken.set(e.target.value)
         }}
-        className="w-36 rounded border border-line bg-ink px-2 py-1 text-text"
+        className="w-36 rounded-sm border border-line bg-ink px-2 py-1 text-text"
       />
     </label>
   )
