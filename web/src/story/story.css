@@ -15,10 +15,11 @@
   inset: 0;
   z-index: 100;
   display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
   align-items: center;
-  gap: var(--s6);
+  gap: var(--s5);
   padding: var(--s5);
   background: var(--ink);
   border-bottom: 1px solid var(--line);
@@ -32,9 +33,11 @@
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  justify-self: start;
 }
 .pre__feed .is-hot { color: var(--sodium); }
-.pre__map { height: min(64vh, 520px); width: auto; aspect-ratio: 1000 / 2420; overflow: visible; }
+.pre__map { grid-row: 1; height: min(52vh, 520px); width: auto; aspect-ratio: 1000 / 2420; overflow: visible; }
 .pre__road { fill: none; stroke: var(--text); stroke-width: 10; stroke-linejoin: round; }
 .pre__pin { fill: var(--sodium); transform-box: fill-box; transform-origin: center; }
 
@@ -204,6 +207,7 @@
 .strip__ticks { position: relative; height: 16px; font-size: 14px; color: var(--muted); }
 .strip__ticks span { position: absolute; top: 0; transform: translateX(-50%); }
 .strip__ticks .is-stop { color: var(--text); }
+.strip__ticks .is-minor { display: none; }
 .strip__car {
   position: absolute;
   top: 8px;
@@ -277,6 +281,9 @@
 
 /* ---------- 768+ ---------- */
 @media (min-width: 768px) {
+  .pre { grid-template-columns: auto auto; grid-template-rows: auto; justify-content: center; gap: var(--s9); }
+  .pre__map { grid-row: auto; height: min(64vh, 560px); }
+  .strip__ticks .is-minor { display: inline; }
   .topbar { padding: var(--s3) var(--s6); }
   .hero { padding: var(--s10) var(--s6) var(--s7); }
   .hero__title { font-size: 64px; }

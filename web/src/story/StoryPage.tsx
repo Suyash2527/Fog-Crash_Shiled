@@ -266,7 +266,7 @@ export function StoryPage() {
           </svg>
           <div className="strip__ticks num">
             {[110, 115, 120, 125, 127, 130].map((k) => (
-              <span key={k} style={{ left: `${sx(k) / 10}%` }} className={k === 127 ? 'is-stop' : ''}>
+              <span key={k} style={{ left: `${sx(k) / 10}%` }} className={k === 127 ? 'is-stop' : k === 125 || k === 115 ? 'is-minor' : ''}>
                 {k}
               </span>
             ))}

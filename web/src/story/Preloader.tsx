@@ -4,7 +4,7 @@ import { gsap } from 'gsap'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { KM_POINTS, ROAD_D, ROAD_LENGTH_KM, ROAD_VIEWBOX } from './roadPath'
 
-const FEED = ['km 000  zero point, greater noida', 'km 040  jewar', 'km 080  tappal', 'km 110  mathura', 'km 127  visibility 40 m', `km ${Math.round(ROAD_LENGTH_KM)}  agra`]
+const FEED = ['km 000  greater noida', 'km 040  jewar', 'km 080  tappal', 'km 110  mathura', 'km 127  visibility 40 m', `km ${Math.round(ROAD_LENGTH_KM)}  agra`]
 
 export function Preloader({ onDone }: { onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null)
