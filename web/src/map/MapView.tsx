@@ -1,5 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
+// MapLibre 6 looks for its worker next to its own module file, which a production build does not
+// emit. Ship the (self-contained) worker as an asset and point MapLibre at it.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef } from 'react'
 import { CarsLayer, type CarsEvent } from './layers/cars'
 import { DEFAULT_FOG, FogLayer, type FogSpec } from './layers/fog'
@@ -15,6 +18,8 @@ export function styleUrl(key: string, region = REGION) {
 }
 
 // Without a maps key (before the first deploy) fall back to a plain dark canvas.
+maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
+
 const FALLBACK_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {},
