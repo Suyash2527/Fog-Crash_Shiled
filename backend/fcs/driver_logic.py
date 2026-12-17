@@ -36,15 +36,17 @@ def decide(
     now: float,
 ) -> tuple[dict, DriverState, int | None]:
     """Returns (message for /fcs/driver, new state, advised speed for the car or None)."""
-    forecast = pick_forecast(events, driver.dir)
+    forecast = pick_forecast(events, driver.dir, driver.km)
     if forecast is None:
         msg = {"type": "clear", "ts": now, "current_kmh": int(round(driver.speed_kmh)), "km": driver.km,
                "visibility_m": driver.visibility_m}
         return msg, DriverState(None, None, state.lang), None
     zone_id = str(forecast.get("GeofenceId"))
     adv = build_advisory(forecast, driver.speed_kmh, zone_speeds.get(zone_id, 0.0), state.lang)
-    speak = should_speak(state.last_spoken_at, zone_id, state.last_zone_id, driver.speed_kmh, adv.advised_kmh, now)
-    new_state = DriverState(now if speak else state.last_spoken_at, zone_id, state.lang)
+    # Entering the zone counts as a new event, so "You are in a fog crash zone" is said once.
+    zone_key = f"{zone_id}#in" if adv.inside else zone_id
+    speak = should_speak(state.last_spoken_at, zone_key, state.last_zone_id, driver.speed_kmh, adv.advised_kmh, now)
+    new_state = DriverState(now if speak else state.last_spoken_at, zone_key, state.lang)
     msg = {"type": "advisory", "ts": now, "speak": speak, "km": driver.km, "visibility_m": driver.visibility_m,
            **adv.to_dict()}
     return msg, new_state, adv.advised_kmh

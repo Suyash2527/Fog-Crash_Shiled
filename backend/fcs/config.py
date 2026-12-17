@@ -57,3 +57,10 @@ CH_CARS = "/fcs/cars"
 CH_HAZARDS = "/fcs/hazards"
 CH_DRIVER = "/fcs/driver"
 CH_PIPELINE = "/fcs/pipeline"
+
+# Look-ahead: forecast as if driving at this speed, so a warning does not vanish while the driver
+# slows down (80 km/h x 3 min = 4 km ahead).
+LOOKAHEAD_KMH = 80.0
+# How the simulated driver follows advice: a gentle coast-down that reaches the advised speed at
+# the zone edge (0.5 m/s^2 starts about 1 km out from 90 km/h).
+DRIVER_COMPLY_DECEL_MS2 = 0.5

@@ -18,6 +18,7 @@ import time
 
 from fcs import config
 from fcs.models import CarPosition
+from fcs.safe_speed import comply_speed_kmh
 from fcs.sim.scenario import Scenario
 
 log = logging.getLogger()
@@ -37,7 +38,13 @@ def read_state(table) -> dict:
     if table is None:
         return {"status": "RUNNING"}
     item = table.get_item(Key={"pk": "SCENARIO", "sk": "STATE"}).get("Item") or {}
-    return {k: (float(v) if hasattr(v, "as_tuple") else v) for k, v in item.items()}
+    out = {k: (float(v) if hasattr(v, "as_tuple") else v) for k, v in item.items()}
+    # The driver Lambda writes the advised speed here; the simulated driver obeys it.
+    adv = table.get_item(Key={"pk": "DRIVER", "sk": "ADVISORY"}).get("Item")
+    out["driver_advisory_kmh"] = (
+        comply_speed_kmh(float(adv["advised_kmh"]), float(adv.get("distance_m", 0))) if adv else None
+    )
+    return out
 
 
 def summary(pos: list[CarPosition], elapsed: float) -> str:

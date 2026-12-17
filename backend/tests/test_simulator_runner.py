@@ -17,6 +17,8 @@ class FakeTable:
         self.statuses = list(statuses)
 
     def get_item(self, Key):
+        if Key == {"pk": "DRIVER", "sk": "ADVISORY"}:
+            return {}
         assert Key == {"pk": "SCENARIO", "sk": "STATE"}
         status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
         return {"Item": {"pk": "SCENARIO", "sk": "STATE", "status": status}}
@@ -58,3 +60,15 @@ def test_mark_idle_only_flips_an_active_run():
     (call,) = t.updates
     assert call["ExpressionAttributeValues"][":idle"] == "IDLE"
     assert "IN (:running, :paused)" in call["ConditionExpression"]
+
+
+def test_driver_obeys_the_advisory_item():
+    from decimal import Decimal
+
+    class T(FakeTable):
+        def get_item(self, Key):
+            if Key == {"pk": "DRIVER", "sk": "ADVISORY"}:
+                return {"Item": {"advised_kmh": Decimal(20), "distance_m": Decimal(0)}}
+            return super().get_item(Key)
+
+    assert app.read_state(T(["RUNNING"]))["driver_advisory_kmh"] == 20

@@ -27,13 +27,28 @@ class Advisory:
         return asdict(self)
 
 
-def pick_forecast(events: list[dict], driver_dir: str) -> dict | None:
-    """Keep ENTER events (and IDLE events inside the zone) on the driver's own carriageway; return
-    the nearest. ForecastGeofenceEvents ignores heading, so other-direction zones must be dropped."""
+def is_behind(props: dict, driver_dir: str, driver_km: float, slack_km: float = 0.1) -> bool:
+    """True when the zone is already behind the driver. N traffic runs towards lower km, S towards
+    higher km; the zone reaches 200 m past the stop (see zones.zone_range)."""
+    try:
+        km = float(props["km"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if driver_dir == "N":
+        return driver_km < km - 0.2 - slack_km
+    return driver_km > km + 0.2 + slack_km
+
+
+def pick_forecast(events: list[dict], driver_dir: str, driver_km: float | None = None) -> dict | None:
+    """Keep ENTER events (and IDLE events inside the zone) on the driver's own carriageway and not
+    behind the driver; return the nearest. ForecastGeofenceEvents ignores heading, so zones on the
+    other carriageway, and zones the driver has already passed, must be dropped here."""
     keep = []
     for e in events or []:
         props = e.get("GeofenceProperties") or {}
         if props.get("dir") != driver_dir:
+            continue
+        if driver_km is not None and not e.get("IsDeviceInGeofence") and is_behind(props, driver_dir, driver_km):
             continue
         if e.get("EventType") == "ENTER" or (e.get("EventType") == "IDLE" and e.get("IsDeviceInGeofence")):
             keep.append(e)
@@ -95,7 +110,7 @@ def forecast_along_road(zones: dict[str, dict], driver_km: float, speed_kmh: flo
     `zones` maps zone id -> {"dir", "km_lo", "km_hi", "km", "vis"}. Like the real API it ignores
     heading, so zones on the other carriageway are forecast too (pick_forecast drops them).
     Distance is measured along the road from the driver's km to the nearest zone edge."""
-    reach_km = max(speed_kmh, 0.0) / 3.6 * horizon_s / 1000
+    reach_km = max(speed_kmh, config.LOOKAHEAD_KMH) / 3.6 * horizon_s / 1000
     out = []
     for zid, z in zones.items():
         lo, hi = float(z["km_lo"]), float(z["km_hi"])

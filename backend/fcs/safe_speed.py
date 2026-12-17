@@ -21,3 +21,10 @@ def advised_speed_kmh(visibility_m: float, zone_speed_kmh: float) -> int:
     of 5, never below MIN_ADVISED_KMH."""
     v = min(stopping_speed_kmh(visibility_m), max(0.0, zone_speed_kmh))
     return max(config.MIN_ADVISED_KMH, int(v // 5) * 5)
+
+
+def comply_speed_kmh(advised_kmh: float, distance_m: float, decel_ms2: float = config.DRIVER_COMPLY_DECEL_MS2) -> float:
+    """Highest speed now from which braking at `decel_ms2` still reaches `advised_kmh` at the zone
+    edge `distance_m` ahead: sqrt(v_adv^2 + 2*a*d). Inside the zone (d = 0) it is the advised speed."""
+    v_adv = max(advised_kmh, 0.0) / 3.6
+    return math.sqrt(v_adv**2 + 2 * decel_ms2 * max(distance_m, 0.0)) * 3.6

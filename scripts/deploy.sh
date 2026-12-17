@@ -9,7 +9,11 @@ STACK="fog-crash-shield"
 # Browser API key expiry: 30 days out, rounded down to the day so same-day redeploys don't churn it.
 EXPIRES=$(( ( $(date +%s) / 86400 + 30 ) * 86400 ))
 
-OVERRIDES=("ApiKeyExpiresEpoch=${EXPIRES}")
+# Demo control token: generated once, kept in a git-ignored file so redeploys reuse it.
+if [[ ! -f .demo-token ]]; then
+  LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > .demo-token
+fi
+OVERRIDES=("ApiKeyExpiresEpoch=${EXPIRES}" "DemoToken=$(cat .demo-token)")
 if [[ -f .amplify-app-id ]]; then
   OVERRIDES+=("MapsAllowedReferer=https://main.$(cat .amplify-app-id).amplifyapp.com/*")
 fi
@@ -36,5 +40,7 @@ VITE_EVENTS_HTTP=$(out EventsHttpDomain)
 VITE_EVENTS_REALTIME=$(out EventsRealtimeDomain)
 VITE_EVENTS_API_KEY=$(out EventsApiKey)
 VITE_MAPS_API_KEY=${MAPS_KEY}
+VITE_CONTROL_URL=$(out ControlUrl)
 ENV
+echo "Demo control token is in .demo-token (enter it once on the control page; never commit it)."
 echo "Wrote web/.env.local"

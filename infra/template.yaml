@@ -6,6 +6,11 @@ Parameters:
   ApiKeyExpiresEpoch:
     Type: Number
     Description: Expiry of the AppSync Events browser API key (epoch seconds). deploy.sh sets it to now + 30 days.
+  DemoToken:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: Shared secret the control page sends as x-demo-token. deploy.sh generates one.
   MapsAllowedReferer:
     Type: String
     Default: ""
@@ -29,6 +34,7 @@ Globals:
         STATE_TABLE: !Ref StateTable
         CAR_STREAM: !Ref CarStream
         HAZARD_STREAM: !Ref HazardStream
+        GEOFENCE_COLLECTION: fcs-zones
 
 Resources:
   # ---------- Streams and state ----------
@@ -160,6 +166,134 @@ Resources:
             MaximumRetryAttempts: 2
             BisectBatchOnFunctionError: true
 
+  # ---------- Phase 2: detection and danger zones ----------
+  ZoneCollection:
+    Type: AWS::Location::GeofenceCollection
+    Properties:
+      CollectionName: fcs-zones
+      Description: Live fog crash danger zones
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  DetectorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-detector
+      Handler: functions/detector/app.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref StateTable }
+        - KinesisCrudPolicy: { StreamName: !Ref HazardStream }
+        - Statement:
+            - Effect: Allow
+              Action: appsync:EventPublish
+              Resource:
+                - !GetAtt EventsApi.ApiArn
+                - !Sub "${EventsApi.ApiArn}/*"
+      Events:
+        Cars:
+          Type: Kinesis
+          Properties:
+            Stream: !GetAtt CarStream.Arn
+            StartingPosition: LATEST
+            BatchSize: 500
+            TumblingWindowInSeconds: 10
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+
+  HazardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-hazard
+      Handler: functions/hazard/app.handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref StateTable }
+        - Statement:
+            - Effect: Allow
+              Action: [geo:BatchPutGeofence, geo:BatchDeleteGeofence]
+              Resource: !GetAtt ZoneCollection.Arn
+        - Statement:
+            - Effect: Allow
+              Action: appsync:EventPublish
+              Resource:
+                - !GetAtt EventsApi.ApiArn
+                - !Sub "${EventsApi.ApiArn}/*"
+      Events:
+        Hazards:
+          Type: Kinesis
+          Properties:
+            Stream: !GetAtt HazardStream.Arn
+            StartingPosition: LATEST
+            BatchSize: 10
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+
+  # ---------- Phase 3: driver forecast and voice ----------
+  DriverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-driver
+      Handler: functions/driver/app.handler
+      Environment:
+        Variables:
+          AUDIO_BUCKET: !Ref AudioBucket
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref StateTable }
+        - S3CrudPolicy: { BucketName: !Ref AudioBucket }
+        - Statement:
+            - Effect: Allow
+              Action: geo:ForecastGeofenceEvents
+              Resource: !GetAtt ZoneCollection.Arn
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: "*"
+        - Statement:
+            - Effect: Allow
+              Action: appsync:EventPublish
+              Resource:
+                - !GetAtt EventsApi.ApiArn
+                - !Sub "${EventsApi.ApiArn}/*"
+      Events:
+        Driver:
+          Type: Kinesis
+          Properties:
+            Stream: !GetAtt CarStream.Arn
+            StartingPosition: LATEST
+            BatchSize: 10
+            MaximumBatchingWindowInSeconds: 1
+            MaximumRetryAttempts: 1
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"data": {"car_id": ["driver"]}}'
+
+  # ---------- Phase 4: demo controls ----------
+  ControlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-control
+      Handler: functions/control/app.handler
+      Environment:
+        Variables:
+          DEMO_TOKEN: !Ref DemoToken
+          SIMULATOR_FUNCTION: !Ref SimulatorFunction
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref StateTable }
+        - LambdaInvokePolicy: { FunctionName: !Ref SimulatorFunction }
+        - Statement:
+            - Effect: Allow
+              Action: [geo:ListGeofences, geo:BatchDeleteGeofence]
+              Resource: !GetAtt ZoneCollection.Arn
+        - Statement:
+            - Effect: Allow
+              Action: appsync:EventPublish
+              Resource:
+                - !GetAtt EventsApi.ApiArn
+                - !Sub "${EventsApi.ApiArn}/*"
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ["*"]
+          AllowMethods: [GET, POST]
+          AllowHeaders: [content-type, x-demo-token]
+
   SimulatorLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -171,6 +305,34 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: /aws/lambda/fcs-fanout
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  DetectorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-detector
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  HazardLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-hazard
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  DriverLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-driver
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  ControlLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-control
       RetentionInDays: 7
       Tags: [{ Key: project, Value: fog-crash-shield }]
 
@@ -195,3 +357,8 @@ Outputs:
     Value: fcs-maps-key
   SimulatorFunctionName:
     Value: !Ref SimulatorFunction
+  ControlUrl:
+    Description: Demo control endpoint (needs the x-demo-token header)
+    Value: !GetAtt ControlFunctionUrl.FunctionUrl
+  ZoneCollectionName:
+    Value: !Ref ZoneCollection

@@ -68,3 +68,21 @@ def test_local_forecast_matches_api_shape_and_ignores_heading():
     inside = forecast_along_road(zones, 127.5, 20)
     assert pick_forecast(inside, "N")["IsDeviceInGeofence"] is True
     assert forecast_along_road(zones, 140.0, 90) == []
+
+
+def test_pick_forecast_drops_zones_behind_the_driver():
+    from fcs.advisory import is_behind
+    # N traffic runs towards lower km: a zone stopped at km 127.5 is behind a driver at km 127.0.
+    assert is_behind({"km": "127.5"}, "N", 127.0)
+    assert not is_behind({"km": "127.5"}, "N", 128.5)
+    assert is_behind({"km": "127.5"}, "S", 128.0)
+    assert not is_behind({"km": "127.5"}, "S", 126.5)
+    behind = {**ev("N-255", "N", 0.1), "GeofenceProperties": {"dir": "N", "km": "127.5", "vis": "40"}}
+    assert pick_forecast([behind], "N", 127.0) is None
+    assert pick_forecast([behind], "N", 128.0)["GeofenceId"] == "N-255"
+
+
+def test_forecast_lookahead_does_not_shrink_when_slow():
+    zones = {"N-253": {"dir": "N", "km_lo": 126.55, "km_hi": 128.25, "km": 126.75, "vis": 40}}
+    # 2.4 km ahead at 20 km/h: still forecast, because the look-ahead uses at least 80 km/h.
+    assert [e["GeofenceId"] for e in forecast_along_road(zones, 130.65, 20)] == ["N-253"]

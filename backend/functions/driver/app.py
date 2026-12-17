@@ -72,7 +72,7 @@ def handler(event, context=None):
 
     resp = c["location"].forecast_geofence_events(
         CollectionName=COLLECTION,
-        DeviceState={"Position": [d.lng, d.lat], "Speed": max(d.speed_kmh, 1.0)},
+        DeviceState={"Position": [d.lng, d.lat], "Speed": max(d.speed_kmh, config.LOOKAHEAD_KMH)},
         TimeHorizonMinutes=3,
         DistanceUnit="Kilometers",
         SpeedUnit="KilometersPerHour",
@@ -93,7 +93,8 @@ def handler(event, context=None):
     if advised is None:
         table.delete_item(Key={"pk": "DRIVER", "sk": "ADVISORY"})
     else:
-        table.put_item(Item={"pk": "DRIVER", "sk": "ADVISORY", "advised_kmh": advised, "expires_at": int(now) + 120})
+        table.put_item(Item={"pk": "DRIVER", "sk": "ADVISORY", "advised_kmh": advised,
+                             "distance_m": int(msg.get("distance_m", 0)), "expires_at": int(now) + 120})
     appsync.publish(config.CH_DRIVER, [msg])
     appsync.publish(config.CH_PIPELINE, [{"type": "pipeline", "stage": "forecast", "n": len(events), "ts": now}])
     log.info(json.dumps({k: msg.get(k) for k in ("type", "zone_id", "distance_m", "advised_kmh", "speak")}))

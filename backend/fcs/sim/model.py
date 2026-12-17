@@ -65,7 +65,7 @@ def step_direction(cars: list[SimCar], road_len_km: float, dt: float) -> None:
 def _follow(car: SimCar, lane_leader: SimCar | None, blockers: list[SimCar], road_len_km: float, dt: float) -> None:
     car_p = car.progress_m(road_len_km)
     leaders = [l for l in [lane_leader, *blockers] if l is not None and l.progress_m(road_len_km) > car_p]
-    desired = car.desired_ms if car.target_ms is None else car.target_ms
+    desired = car.desired_ms if car.target_ms is None else min(car.desired_ms, car.target_ms)
     v_traffic = math.inf
     nearest_p = None
     for leader in leaders:

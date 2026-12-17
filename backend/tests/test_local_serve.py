@@ -11,9 +11,9 @@ def kinds(events):
 def test_running_tick_emits_cars_pipeline_and_state():
     c = LocalController()
     evs = c.tick()
-    assert kinds(evs) == ["cars", "pipeline", "state"]
+    assert kinds(evs) == ["cars", "pipeline", "pipeline", "clear", "pipeline", "state"]
     assert len(evs[0]["cars"]) == 50
-    assert evs[2]["elapsed_s"] == 1.0
+    assert evs[-1]["elapsed_s"] == 1.0
 
 
 def test_start_is_idempotent():
@@ -73,3 +73,36 @@ def test_finishes_without_loop():
     assert c.status == "FINISHED"
     c.start()
     assert c.status == "RUNNING" and c.state()["elapsed_s"] == 0
+
+
+def test_full_pipeline_warns_the_driver_and_slows_it_before_the_crash():
+    c = LocalController(loop=False)
+    opened, spoken, driver_speed_at_edge = [], [], None
+    for _ in range(360):
+        for ev in c.tick():
+            if ev["type"] == "zone_open":
+                opened.append((c.scenario.elapsed_s, ev["zone_id"]))
+                assert ev["polygon"][0] == ev["polygon"][-1]
+            if ev["type"] == "advisory" and ev["speak"]:
+                spoken.append(ev)
+            if ev["type"] == "cars":
+                d = next(x for x in ev["cars"] if x["car_id"] == "driver")
+                if driver_speed_at_edge is None and len(opened) > 1 and d["km"] <= 128.75:  # edge of N-254
+                    driver_speed_at_edge = d["speed_kmh"]
+    assert opened[0] == (190, "N-253")
+    first = spoken[0]
+    assert first["zone_id"] == "N-253" and first["advised_kmh"] == 20 and first["distance_m"] > 2000
+    assert any(s["inside"] for s in spoken)
+    assert driver_speed_at_edge is not None and driver_speed_at_edge <= 35
+
+
+def test_lang_switch_and_reset_clear_zones():
+    c = LocalController(loop=False)
+    for _ in range(200):
+        c.tick()
+    assert c.state()["zones_open"] == 1
+    assert c.set_lang("hi")["lang"] == "hi"
+    with pytest.raises(ControlError):
+        c.set_lang("fr")
+    c.reset()
+    assert c.state()["zones_open"] == 0 and c.last_driver_msg is None
