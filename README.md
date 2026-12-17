@@ -91,7 +91,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:5173 (control room, press **Start**) and http://localhost:5173/drive on the same PC or a phone on the same Wi-Fi (run `npm run dev -- --host` and use the PC's IP) for the driver screen. If PowerShell blocks `npm`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+Open http://localhost:5173 (control room, press **Start**) and http://localhost:5173/drive in a second tab for the driver screen (tap **Start drive** to allow sound). If PowerShell blocks `npm`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
 Without a maps key the map draws on a plain dark canvas; after `deploy.sh` it uses Amazon Location's dark Monochrome style.
 
