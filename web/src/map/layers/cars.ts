@@ -46,10 +46,25 @@ export class CarsLayer {
   private batchAt = 0
   private raf = 0
   private map: MlMap
+  private reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   constructor(map: MlMap) {
     this.map = map
     map.addSource(SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    // Stopped vehicles get a slow hazard ring: the first thing the eye should find.
+    map.addLayer({
+      id: 'fcs-stopped',
+      type: 'circle',
+      source: SOURCE,
+      filter: ['all', ['<', ['get', 'speed_kmh'], 5], ['!=', ['get', 'kind'], 'driver']],
+      paint: {
+        'circle-radius': 10,
+        'circle-color': 'rgba(255,74,61,0.10)',
+        'circle-stroke-color': '#FF4A3D',
+        'circle-stroke-width': 1,
+        'circle-stroke-opacity': 0.6,
+      },
+    })
     map.addLayer({
       id: 'fcs-cars',
       type: 'circle',
@@ -95,8 +110,25 @@ export class CarsLayer {
     this.batchAt = now
   }
 
+  /** Interpolated position of a car right now (for camera follow). */
+  positionOf(carId: string): [number, number] | null {
+    const tr = this.tracked.get(carId)
+    return tr ? lerp(tr.from, tr.to, (performance.now() - this.batchAt) / TWEEN_MS) : null
+  }
+
+  clear() {
+    this.tracked.clear()
+  }
+
   private tick() {
-    const t = (performance.now() - this.batchAt) / TWEEN_MS
+    const now = performance.now()
+    const t = (now - this.batchAt) / TWEEN_MS
+    if (!this.reduced && this.map.getLayer('fcs-stopped')) {
+      const phase = (now % 2000) / 2000 // one pulse every 2 s
+      this.map.setPaintProperty('fcs-stopped', 'circle-radius', 8 + phase * 14)
+      this.map.setPaintProperty('fcs-stopped', 'circle-stroke-opacity', 0.75 * (1 - phase))
+      this.map.setPaintProperty('fcs-stopped', 'circle-color', `rgba(255,74,61,${0.16 * (1 - phase)})`)
+    }
     const features = [...this.tracked.values()].map(({ from, to, car }) => ({
       type: 'Feature' as const,
       geometry: { type: 'Point' as const, coordinates: lerp(from, to, t) },

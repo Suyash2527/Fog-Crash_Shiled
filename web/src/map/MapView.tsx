@@ -2,7 +2,9 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef } from 'react'
 import { CarsLayer, type CarsEvent } from './layers/cars'
-import { addFog, FOG } from './layers/fog'
+import { DEFAULT_FOG, FogLayer, type FogSpec } from './layers/fog'
+import { ZonesLayer } from './layers/zones'
+import type { ZoneMsg } from '../realtime/feed'
 import { RoadLine } from './road'
 
 const REGION = import.meta.env.VITE_AWS_REGION ?? 'ap-south-1'
@@ -22,31 +24,42 @@ const FALLBACK_STYLE: maplibregl.StyleSpecification = {
 export interface MapApi {
   push: (ev: CarsEvent) => void
   flyToKm: (km: number, zoom?: number) => void
+  overview: () => void
+  setFog: (fog: FogSpec) => void
+  follow: (carId: string | null) => void
+  clear: () => void
+  zone: (z: ZoneMsg) => void
 }
 
-function kmLabel(km: number, emphasis = false) {
-  const el = document.createElement('div')
-  el.className = `num km-label${emphasis ? ' km-label--hot' : ''}`
-  el.textContent = `km ${km}`
-  return el
+function el(className: string, html: string) {
+  const d = document.createElement('div')
+  d.className = className
+  d.innerHTML = html
+  return d
 }
 
 export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
-  const el = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const ready = useRef(onReady)
   ready.current = onReady
 
   useEffect(() => {
-    if (!el.current) return
+    if (!ref.current) return
     const map = new maplibregl.Map({
-      container: el.current,
+      container: ref.current,
       style: KEY ? styleUrl(KEY) : FALLBACK_STYLE,
       center: [77.95, 27.35],
       zoom: 11.6,
       attributionControl: { compact: true },
+      fadeDuration: 0,
     })
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     let cars: CarsLayer | undefined
+    let fog: FogLayer | undefined
+    let zones: ZonesLayer | undefined
+    let following: string | null = null
+    let followZoom = 14.5
+    let followTimer = 0
     const markers: maplibregl.Marker[] = []
     let disposed = false
 
@@ -55,36 +68,88 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
       if (disposed) return
       const road = RoadLine.fromGeoJSON(data)
       map.addSource('fcs-road', { type: 'geojson', data })
-      addFog(map, road)
       map.addLayer({
         id: 'fcs-road-casing', type: 'line', source: 'fcs-road',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#1E252E', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 9, 3, 13, 14, 16, 60] },
+        paint: { 'line-color': '#1A2028', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 9, 3, 13, 14, 16, 60] },
       })
       map.addLayer({
         id: 'fcs-road', type: 'line', source: 'fcs-road',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#2B333D', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 1.5], 'line-dasharray': [6, 6] },
+        layout: { 'line-join': 'round', 'line-cap': 'butt' },
+        paint: { 'line-color': '#323B46', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 1.5], 'line-dasharray': [6, 6] },
       })
-      for (let km = 100; km <= 150; km += 5) {
-        const hot = km === 125 || km === 130
-        markers.push(new maplibregl.Marker({ element: kmLabel(km, hot), anchor: 'left', offset: [14, 0] }).setLngLat(road.pointAt(km)).addTo(map))
-      }
-      const fogLabel = document.createElement('div')
-      fogLabel.className = 'fog-label'
-      fogLabel.innerHTML = `<span>FOG</span><span class="num">${FOG.visibilityM} m visibility · km ${FOG.kmFrom}–${FOG.kmTo}</span>`
-      markers.push(new maplibregl.Marker({ element: fogLabel, anchor: 'right', offset: [-24, 0] }).setLngLat(road.pointAt(133)).addTo(map))
+      fog = new FogLayer(map, road)
 
+      for (let km = 100; km <= 150; km += 5) {
+        markers.push(
+          new maplibregl.Marker({ element: el('num km-label', `km ${km}`), anchor: 'left', offset: [16, 0] })
+            .setLngLat(road.pointAt(km))
+            .addTo(map),
+        )
+      }
+      const fogLabel = el('fog-label', '')
+      const fogMarker = new maplibregl.Marker({ element: fogLabel, anchor: 'right', offset: [-28, 0] })
+        .setLngLat(road.pointAt(DEFAULT_FOG.km_to))
+        .addTo(map)
+      markers.push(fogMarker)
+      const setFog = (f: FogSpec) => {
+        fog?.set(f)
+        fogLabel.innerHTML = `<span>FOG</span><span class="num">${f.visibility_m} m visibility · km ${f.km_from}–${f.km_to}</span>`
+        fogMarker.setLngLat(road.pointAt(f.km_from + (f.km_to - f.km_from) * 0.75))
+        document.querySelectorAll<HTMLElement>('.km-label').forEach((m) => {
+          const km = Number(m.textContent?.replace('km ', ''))
+          m.classList.toggle('km-label--hot', km >= f.km_from && km <= f.km_to)
+        })
+      }
+      setFog(DEFAULT_FOG)
+
+      zones = new ZonesLayer(map)
       cars = new CarsLayer(map)
+      // Stop following as soon as the user takes the camera.
+      map.on('dragstart', () => (following = null))
+      const followLoop = () => {
+        if (following) {
+          const p = cars?.positionOf(following)
+          if (p) {
+            // Glide onto the car, then stay locked on it.
+            const c = map.getCenter()
+            const z = map.getZoom()
+            map.jumpTo({ center: [c.lng + (p[0] - c.lng) * 0.35, c.lat + (p[1] - c.lat) * 0.35], zoom: z + (followZoom - z) * 0.12 })
+          }
+        }
+        followTimer = requestAnimationFrame(followLoop)
+      }
+      followTimer = requestAnimationFrame(followLoop)
+
       ready.current({
         push: (ev) => cars?.update(ev),
-        flyToKm: (km, zoom = 13.5) => map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: true }),
+        flyToKm: (km, zoom = 14) => {
+          following = null
+          map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: true })
+        },
+        overview: () => {
+          following = null
+          map.flyTo({ center: road.pointAt(128), zoom: 11.6, duration: 900, essential: true })
+        },
+        setFog,
+        follow: (id) => {
+          following = id
+          followZoom = Math.max(map.getZoom(), 14.5)
+        },
+        clear: () => {
+          cars?.clear()
+          zones?.clear()
+        },
+        zone: (z) => zones?.apply(z),
       })
     })
     return () => {
       disposed = true
+      cancelAnimationFrame(followTimer)
       markers.forEach((m) => m.remove())
       cars?.destroy()
+      zones?.destroy()
+      fog?.destroy()
       map.remove()
     }
   }, [])
@@ -92,7 +157,7 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
   // MapLibre's own CSS makes its container position: relative, so the sizing lives on a wrapper.
   return (
     <div className="absolute inset-0">
-      <div ref={el} className="h-full w-full" aria-label="Live map of the Yamuna Expressway" role="region" />
+      <div ref={ref} className="h-full w-full" aria-label="Live map of the Yamuna Expressway" role="region" />
     </div>
   )
 }
