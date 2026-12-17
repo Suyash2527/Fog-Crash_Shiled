@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.log
+
+# AWS SAM / Amplify
+.aws-sam/
+.amplify-app-id
+web-dist.zip
+
+# Secrets and local config
+web/.env.local
+.env
+.env.*
+
+# OS
+.DS_Store
+!.env.example

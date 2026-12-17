@@ -1,0 +1,1 @@
+# Lambdas use only the Python standard library and the boto3/botocore that ship with the runtime.
