@@ -118,7 +118,7 @@ export function ControlRoom() {
         </nav>
       </header>
 
-      <aside className="absolute bottom-3 right-3 top-16 flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-2 overflow-y-auto">
+      <aside className="absolute inset-x-3 bottom-3 flex max-h-[45svh] flex-col gap-2 overflow-y-auto md:inset-x-auto md:right-3 md:top-16 md:max-h-none md:w-[320px]">
         <Box title="Scenario">
           {canControl ? (
             <div className="space-y-3 p-3">

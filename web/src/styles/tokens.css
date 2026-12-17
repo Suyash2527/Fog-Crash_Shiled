@@ -13,9 +13,9 @@
   --color-clear: oklch(77.4% 0.150 163.7);   /* #39D39B free-flowing traffic only */
   --color-fog: oklch(85% 0.012 250 / 0.10);
 
-  --font-display: "Overpass", "IBM Plex Sans", sans-serif;
-  --font-sans: "IBM Plex Sans", "Overpass", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-display: "Overpass", "IBM Plex Sans Devanagari", sans-serif;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Devanagari", monospace;
 
   /* type scale: 14 16 20 28 40 64 96 (no other sizes) */
   --text-xs: 14px;
