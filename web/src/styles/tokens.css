@@ -167,3 +167,11 @@ body::after {
   pointer-events: none;
   mix-blend-mode: screen;
 }
+
+/* ---------- control room ---------- */
+/* a dark falloff at the edges of the map, like a screen in a dim room; no hue, ink only */
+.cr-vignette { background: radial-gradient(120% 90% at 40% 55%, transparent 55%, oklch(15.3% 0.010 255.4 / 0.65) 100%); }
+.cr-glance__cell + .cr-glance__cell { border-left-width: 1px; }
+.cr-live { animation: cr-live 2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes cr-live { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cr-live { animation: none; } }

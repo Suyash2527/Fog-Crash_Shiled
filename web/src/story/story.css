@@ -97,7 +97,22 @@
   inset: 0;
   background: linear-gradient(180deg, oklch(15.3% 0.010 255.4 / 0.2) 0%, oklch(15.3% 0.010 255.4 / 0.9) 78%);
 }
-.hero__fog { opacity: 0.55; }
+.hero__fog { opacity: 0.4; }
+/* the photograph sits over our own render, which stays as the fallback if the photo cannot load */
+.hero__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 55%;
+  filter: saturate(0.75) contrast(1.05);
+}
+.hero__credit { position: absolute; right: var(--s4); bottom: var(--s3); z-index: 1; }
+
+.credit { font-size: 14px; color: var(--muted); margin: 0; }
+.credit a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; transition: color 160ms, text-decoration-color 160ms; }
+.credit a:hover { color: var(--text); text-decoration-color: var(--muted); }
 .hero__grid { position: relative; display: grid; gap: var(--s5); max-width: 1200px; }
 .hero__plate {
   display: flex;
@@ -297,6 +312,23 @@
 
 .foot { display: grid; gap: var(--s2); padding: var(--s6) var(--s4) var(--s7); font-size: 14px; color: var(--muted); }
 
+/* ---------- what 40 m looks like ---------- */
+.sight { display: grid; gap: var(--s6); padding: var(--s8) 0; border-bottom: 1px solid var(--line); }
+.sight figure { margin: 0; }
+.sight img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; filter: saturate(0.8); }
+.sight figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4) 0; font-size: 14px; color: var(--muted); }
+.sight__text { padding: 0 var(--s4); display: grid; gap: var(--s4); align-content: start; }
+.sight__text h2 { font-size: 40px; max-width: 12ch; }
+.sight__text p { font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 44ch; margin: 0; }
+.sight__math { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); width: fit-content; }
+.sight__math span { padding: var(--s2) var(--s3); color: var(--text); font-size: 16px; }
+.sight__math span + span { border-left: 1px solid var(--line); }
+.sight__math .sight__gap { color: var(--hazard); }
+.sight__aside { padding: 0 var(--s4); }
+.sight__aside figcaption { padding-left: 0; padding-right: 0; }
+.foot__credits a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.foot__credits a:hover { color: var(--text); }
+
 /* ---------- 768+ ---------- */
 @media (min-width: 768px) {
   .hero__plate-time { display: inline; }
@@ -337,6 +369,15 @@
   .exit__arrow { grid-row: 1; grid-column: 3; }
   .exit__text { grid-column: 2; }
   .foot { grid-template-columns: 1fr auto; padding-left: var(--s6); padding-right: var(--s6); }
+  .foot__credits { grid-column: 1 / -1; }
+  .hero__credit { right: var(--s6); bottom: var(--s4); }
+  .sight { grid-template-columns: 7fr 5fr; grid-template-rows: auto auto; gap: var(--s7) var(--s7); padding: var(--s9) var(--s6) var(--s9) 0; }
+  .sight__lead { grid-row: 1 / span 2; }
+  .sight__lead img { aspect-ratio: auto; height: min(78vh, 760px); }
+  .sight__lead figcaption { padding-left: var(--s6); }
+  .sight__text { padding: 0; }
+  .sight__text h2 { font-size: 64px; }
+  .sight__aside { padding: 0; max-width: 360px; }
 }
 
 /* ---------- 1200+ ---------- */
@@ -349,4 +390,6 @@
   .hud__speed-value { font-size: 96px; }
   .route, .exits { padding-left: var(--s8); padding-right: var(--s8); }
   .foot { padding-left: var(--s8); padding-right: var(--s8); }
+  .sight { padding-right: var(--s8); }
+  .sight__lead figcaption { padding-left: var(--s8); }
 }

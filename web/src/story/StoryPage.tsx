@@ -24,6 +24,8 @@ import {
   zoneDrawn,
 } from './chapters'
 import { Fog } from './Fog'
+import { PHOTOS, src, srcSet } from './photos'
+import { PhotoCredit } from './PhotoCredit'
 import { Preloader } from './Preloader'
 import type { StoryScene } from './scene3d'
 import './story.css'
@@ -222,6 +224,17 @@ export function StoryPage() {
           fetchPriority="high"
           decoding="async"
         />
+        <img
+          className="hero__photo"
+          src={src(PHOTOS.highway, 1600)}
+          srcSet={srcSet(PHOTOS.highway)}
+          sizes="100vw"
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          decoding="async"
+          onError={(e) => (e.currentTarget.style.display = 'none')}
+        />
         <div className="hero__scrim" aria-hidden="true" />
         <Fog className="hero__fog" />
         <div className="hero__grid">
@@ -238,6 +251,7 @@ export function StoryPage() {
           </p>
           <a className="hero__cue num" href="#run">Scroll to drive · km 110</a>
         </div>
+        <PhotoCredit p={PHOTOS.highway} className="hero__credit" />
         <div className="hero__vms num" aria-label="Message sign: fog ahead, slow to 40">
           <span>FOG AHEAD</span>
           <span>SLOW {ADVISED_KMH}</span>
@@ -310,6 +324,35 @@ export function StoryPage() {
         </div>
       </section>
 
+      <section className="sight" aria-labelledby="sight-title">
+        <figure className="sight__lead">
+          <img src={src(PHOTOS.truck, 1600)} srcSet={srcSet(PHOTOS.truck)} sizes="(min-width: 768px) 62vw, 100vw" alt={PHOTOS.truck.alt} loading="lazy" decoding="async" />
+          <figcaption>
+            <span className="num">What the driver gets: two lights, already close.</span>
+            <PhotoCredit p={PHOTOS.truck} />
+          </figcaption>
+        </figure>
+        <div className="sight__text">
+          <h2 id="sight-title">Forty metres is under two seconds.</h2>
+          <p>
+            At 90 km/h a car covers 25 m every second. In 40 m of fog the driver sees the truck 1.6 s before reaching it. A
+            car needs about 117 m to stop from that speed, counting the second and a half it takes to react.
+          </p>
+          <p className="sight__math num">
+            <span>see 40 m</span>
+            <span>stop 117 m</span>
+            <span className="sight__gap">short by 77 m</span>
+          </p>
+          <p>The warning has to arrive before the eyes can help. That is the whole job.</p>
+        </div>
+        <figure className="sight__aside">
+          <img src={src(PHOTOS.street, 1080)} srcSet={srcSet(PHOTOS.street, [640, 1080, 1600])} sizes="(min-width: 768px) 30vw, 100vw" alt={PHOTOS.street.alt} loading="lazy" decoding="async" />
+          <figcaption>
+            <PhotoCredit p={PHOTOS.street} />
+          </figcaption>
+        </figure>
+      </section>
+
       <section className="route">
         <div className="route__head">
           <h2>How the warning travels.</h2>
@@ -347,6 +390,15 @@ export function StoryPage() {
       <footer className="foot">
         <span>Team CodeVerse · Winter Hacks 2026</span>
         <span>Built on AWS, region ap-south-1 · Models made in Blender · Type: Overpass, IBM Plex</span>
+        <span className="foot__credits">
+          Photographs on Unsplash by{' '}
+          {Object.values(PHOTOS).map((p, i, all) => (
+            <span key={p.user}>
+              <a href={`https://unsplash.com/@${p.user}?utm_source=fog_crash_shield&utm_medium=referral`} target="_blank" rel="noreferrer">{p.name}</a>
+              {i < all.length - 2 ? ', ' : i === all.length - 2 ? ' and ' : '.'}
+            </span>
+          ))}
+        </span>
       </footer>
     </div>
   )

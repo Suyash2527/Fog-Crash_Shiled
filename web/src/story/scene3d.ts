@@ -85,7 +85,54 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   const headBeam = new THREE.SpotLight('#FFE8C2', 260, 90, 0.38, 0.6, 1.6)
   headBeam.position.set(2.2, 0.7, 0)
   headBeam.target.position.set(30, 0, 0)
+  headBeam.name = 'beam'
   me.add(headBeam, headBeam.target)
+
+  // Light in fog: a soft cone of scattered light ahead of the headlights, and a glow around every
+  // lamp head. Both are cheap additive shapes whose strength follows the fog, which is what makes
+  // fog read as fog at night: the air itself lights up.
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uStrength: { value: 0 } },
+    vertexShader:
+      'varying vec2 vUv; varying float vFacing; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+    fragmentShader:
+      'uniform float uStrength; varying vec2 vUv; varying float vFacing; void main(){ float along = vUv.y; float a = pow(along, 1.6) * smoothstep(1.0, 0.8, along) * pow(vFacing, 2.5) * uStrength; gl_FragColor = vec4(1.0, 0.93, 0.80, a); }',
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: false,
+  })
+  const beamGeo = new THREE.CylinderGeometry(1.1, 6, 24, 24, 1, true)
+  beamGeo.rotateZ(Math.PI / 2) // point along +x; uv.y now runs from the far end (0) to the lamp (1)
+  beamGeo.scale(1, 0.4, 1) // flattened: a wash of light over the road, not a searchlight
+  beamGeo.translate(2.2 + 12, 0.9, 0)
+  const beam = new THREE.Mesh(beamGeo, beamMat)
+  beam.frustumCulled = false
+  beam.name = 'beam'
+  me.add(beam)
+
+  const glowTex = (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 128
+    const g = c.getContext('2d')!
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    r.addColorStop(0, 'rgba(255,214,150,1)')
+    r.addColorStop(0.18, 'rgba(242,163,58,0.55)')
+    r.addColorStop(0.5, 'rgba(242,163,58,0.12)')
+    r.addColorStop(1, 'rgba(242,163,58,0)')
+    g.fillStyle = r
+    g.fillRect(0, 0, 128, 128)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  })()
+  const halos: THREE.Sprite[] = []
+  for (let i = 0; i < 24; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }))
+    scene.add(s)
+    halos.push(s)
+  }
 
   const lorry = truck.scene
   const lorryBrake = findMat(lorry, 'brake_light')
@@ -101,6 +148,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   const paints = ['#3B4450', '#8A9099', '#20262E', '#5E6670']
   const traffic = [0, 1, 2, 3].map((i) => {
     const c = car.scene.clone(true)
+    c.children.filter((o) => o.name === 'beam').forEach((o) => c.remove(o)) // only the driver's car lights the fog
     const paint = findMat(c, 'car_paint')?.clone()
     if (paint) {
       paint.color.set(paints[i])
@@ -111,6 +159,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   })
   const oncoming = [0, 1, 2].map(() => {
     const c = car.scene.clone(true)
+    c.children.filter((o) => o.name === 'beam').forEach((o) => c.remove(o)) // only the driver's car lights the fog
     c.rotation.y = Math.PI
     scene.add(c)
     return c
@@ -152,6 +201,17 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     fogObj.color.copy(INK).lerp(FOG_TINT, fog)
     ;(scene.background as THREE.Color).copy(fogObj.color)
     lampLights.forEach((l) => (l.intensity = 34 - fog * 12))
+    beamMat.uniforms.uStrength.value = (0.1 + fog * 0.7) * (1 - up)
+    const density = fogObj.density
+    halos.forEach((h, i) => {
+      const lx = lampFirst + (Math.floor(i / 2) - 1) * 30
+      h.position.set(lx, 10.85, i % 2 ? 2.55 : -2.55)
+      const d = Math.max(0, lx - camera.position.x)
+      const size = 3 + fog * 9
+      h.scale.set(size, size, 1)
+      const m = h.material as THREE.SpriteMaterial
+      m.opacity = (0.35 + fog * 0.55) * Math.exp(-d * density * 0.9) * (1 - up)
+    })
     scene.environmentIntensity = 0.6 + up * 2.4
 
     // Truck stands at km 127 once braked; before that it drives ahead at 60 to 0 km/h.
