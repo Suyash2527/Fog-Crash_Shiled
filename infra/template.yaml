@@ -1,0 +1,197 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Fog Crash Shield (Winter Hacks 2026, team CodeVerse) - real-time fog crash alerts for highways.
+
+Parameters:
+  ApiKeyExpiresEpoch:
+    Type: Number
+    Description: Expiry of the AppSync Events browser API key (epoch seconds). deploy.sh sets it to now + 30 days.
+  MapsAllowedReferer:
+    Type: String
+    Default: ""
+    Description: Extra referer allowed to use the maps key, e.g. https://main.d123.amplifyapp.com/* (set by deploy_web.sh).
+
+Conditions:
+  HasExtraReferer: !Not [!Equals [!Ref MapsAllowedReferer, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    CodeUri: ../backend/
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 30
+    Tags:
+      project: fog-crash-shield
+    Environment:
+      Variables:
+        EVENTS_HTTP_DOMAIN: !GetAtt EventsApi.Dns.Http
+        STATE_TABLE: !Ref StateTable
+        CAR_STREAM: !Ref CarStream
+        HAZARD_STREAM: !Ref HazardStream
+
+Resources:
+  # ---------- Streams and state ----------
+  CarStream:
+    Type: AWS::Kinesis::Stream
+    Properties:
+      Name: fcs-cars
+      StreamModeDetails: { StreamMode: PROVISIONED }
+      ShardCount: 1
+      RetentionPeriodHours: 24
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  HazardStream:
+    Type: AWS::Kinesis::Stream
+    Properties:
+      Name: fcs-hazards
+      StreamModeDetails: { StreamMode: PROVISIONED }
+      ShardCount: 1
+      RetentionPeriodHours: 24
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  StateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: fcs-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires_at, Enabled: true }
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub fcs-audio-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-audio, Status: Enabled, ExpirationInDays: 7 }
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  # ---------- AppSync Events (WebSockets to the browser) ----------
+  EventsApi:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: fcs-events
+      EventConfig:
+        AuthProviders:
+          - AuthType: API_KEY
+          - AuthType: AWS_IAM
+        ConnectionAuthModes:
+          - AuthType: API_KEY
+        DefaultSubscribeAuthModes:
+          - AuthType: API_KEY
+        DefaultPublishAuthModes:
+          - AuthType: AWS_IAM
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  EventsNamespace:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt EventsApi.ApiId
+      Name: fcs
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  EventsApiKey:
+    Type: AWS::AppSync::ApiKey
+    Properties:
+      ApiId: !GetAtt EventsApi.ApiId
+      Description: fcs browser key (subscribe only)
+      Expires: !Ref ApiKeyExpiresEpoch
+
+  # ---------- Amazon Location maps key (public client key, maps only) ----------
+  MapsApiKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: fcs-maps-key
+      Description: Fog Crash Shield browser map tiles (geo-maps only)
+      NoExpiry: true
+      Restrictions:
+        AllowActions: ["geo-maps:*"]
+        AllowResources: [!Sub "arn:aws:geo-maps:${AWS::Region}::provider/default"]
+        AllowReferers: !If
+          - HasExtraReferer
+          - ["http://localhost:5173/*", "http://127.0.0.1:5173/*", !Ref MapsAllowedReferer]
+          - ["http://localhost:5173/*", "http://127.0.0.1:5173/*"]
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  # ---------- Lambdas ----------
+  SimulatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-simulator
+      Handler: functions/simulator/app.handler
+      Timeout: 900
+      MemorySize: 256
+      Policies:
+        - KinesisCrudPolicy: { StreamName: !Ref CarStream }
+        - DynamoDBReadPolicy: { TableName: !Ref StateTable }
+
+  FanoutFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-fanout
+      Handler: functions/fanout/app.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: appsync:EventPublish
+              Resource:
+                - !GetAtt EventsApi.ApiArn
+                - !Sub "${EventsApi.ApiArn}/*"
+      Events:
+        Cars:
+          Type: Kinesis
+          Properties:
+            Stream: !GetAtt CarStream.Arn
+            StartingPosition: LATEST
+            BatchSize: 100
+            MaximumBatchingWindowInSeconds: 1
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+
+  SimulatorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-simulator
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  FanoutLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-fanout
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+Outputs:
+  EventsHttpDomain:
+    Value: !GetAtt EventsApi.Dns.Http
+  EventsRealtimeDomain:
+    Value: !GetAtt EventsApi.Dns.Realtime
+  EventsApiKey:
+    Description: Public browser key (subscribe only, expires in 30 days)
+    Value: !GetAtt EventsApiKey.ApiKey
+  CarStreamName:
+    Value: !Ref CarStream
+  HazardStreamName:
+    Value: !Ref HazardStream
+  StateTableName:
+    Value: !Ref StateTable
+  AudioBucketName:
+    Value: !Ref AudioBucket
+  MapsApiKeyName:
+    Description: deploy.sh reads the key value with `aws location describe-key`
+    Value: fcs-maps-key
+  SimulatorFunctionName:
+    Value: !Ref SimulatorFunction

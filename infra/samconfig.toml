@@ -1,0 +1,17 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "fog-crash-shield"
+
+[default.build.parameters]
+template_file = "infra/template.yaml"
+
+[default.deploy.parameters]
+stack_name = "fog-crash-shield"
+region = "ap-south-1"
+resolve_s3 = true
+s3_prefix = "fog-crash-shield"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+fail_on_empty_changeset = false
+tags = "project=\"fog-crash-shield\""
