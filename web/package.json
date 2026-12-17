@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "oxlint",
-    "models:compress": "for m in road car truck gantry; do npx -y @gltf-transform/cli@4 optimize public/models/$m.glb public/models/$m.glb --compress draco --texture-compress false --simplify false --join true --instance false --flatten false; done"
+    "models:compress": "for m in road car truck gantry; do npx -y @gltf-transform/cli@4 optimize public/models/$m.glb public/models/$m.glb --compress draco --texture-compress false --simplify false --join true --instance false --flatten false --palette false; done"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

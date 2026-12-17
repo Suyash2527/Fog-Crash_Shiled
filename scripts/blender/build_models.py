@@ -355,5 +355,11 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     out = os.path.abspath(args[0] if args else "web/public/models")
     os.makedirs(out, exist_ok=True)
-    for build in (build_road, build_car, build_truck, build_gantry, build_hdri):
-        build(out)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import vehicles  # detailed car and truck (vehicles.py); the simple ones above are kept as fallbacks
+
+    only = set(args[1:])
+    for name, build in (("road", build_road), ("car", vehicles.build_car), ("truck", vehicles.build_truck),
+                        ("gantry", build_gantry), ("hdri", build_hdri)):
+        if not only or name in only:
+            build(out)
