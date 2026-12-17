@@ -21,17 +21,30 @@ function Install-IfMissing($check, $wingetId, $name) {
   if (-not (& $check)) { throw "$name installed but not on PATH yet. Close PowerShell, open a new one, and run this again." }
 }
 
-function Py312 { (Have py) -and ((& py -3.12 --version 2>$null) -match '3\.1[2-9]') }
+# Any Python 3.12 or newer is fine locally (Lambda runs 3.12; the backend uses only the stdlib
+# plus boto3). Prefer 3.12, then the newest installed. Returns the py launcher tag, e.g. '3.13'.
+function Find-Py {
+  if (-not (Have py)) { return $null }
+  foreach ($v in @('3.12', '3.13', '3.14', '3.15')) {
+    try { $out = & py "-$v" --version 2>$null } catch { continue }   # PS 5.1 can throw on stderr
+    if ($LASTEXITCODE -eq 0 -and "$out" -match '^Python 3\.') { return $v }
+  }
+  return $null
+}
+function Py312 { [bool](Find-Py) }
 function Node20 { (Have node) -and ([int]((& node --version) -replace '^v(\d+).*', '$1') -ge 20) }
 
 Write-Host "`n== Fog Crash Shield setup ==" -ForegroundColor Cyan
-Install-IfMissing { Py312 } 'Python.Python.3.12' 'Python 3.12'
+Install-IfMissing { Py312 } 'Python.Python.3.12' 'Python 3.12+'
 Install-IfMissing { Node20 } 'OpenJS.NodeJS.LTS' 'Node.js 20+'
+$PyVer = Find-Py
+Write-Host "Using Python $PyVer"
 
 # Backend
 if (-not (Test-Path '.venv\Scripts\python.exe')) {
   Write-Host 'Creating Python environment ...'
-  py -3.12 -m venv .venv
+  py "-$PyVer" -m venv .venv
+  if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
 }
 & .venv\Scripts\python.exe -m pip install -q --upgrade pip
 & .venv\Scripts\python.exe -m pip install -q -r backend\requirements-dev.txt
@@ -41,14 +54,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed; see above.' }
 
 # Web
 Push-Location web
-if (-not (Test-Path 'node_modules')) { Write-Host 'Installing web packages ...'; npm install }
+if (-not (Test-Path 'node_modules')) { Write-Host 'Installing web packages ...'; npm.cmd install; if ($LASTEXITCODE -ne 0) { throw 'npm install failed.' } }
 if (-not (Test-Path '.env.local')) { Copy-Item .env.example .env.local }
 Pop-Location
 
 # Start both servers in their own windows (close a window to stop it)
 $py = Join-Path $Root '.venv\Scripts\python.exe'
 Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\backend'; `$host.UI.RawUI.WindowTitle='FCS simulator'; & '$py' -m functions.simulator.serve --port 8787 --paused"
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\web'; `$host.UI.RawUI.WindowTitle='FCS web'; npm run dev -- --port 5173 --strictPort"
+Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\web'; `$host.UI.RawUI.WindowTitle='FCS web'; npm.cmd run dev -- --port 5173 --strictPort"
 
 Write-Host 'Waiting for the web app ...'
 for ($i = 0; $i -lt 60; $i++) {
