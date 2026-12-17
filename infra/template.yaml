@@ -135,7 +135,7 @@ Resources:
       MemorySize: 256
       Policies:
         - KinesisCrudPolicy: { StreamName: !Ref CarStream }
-        - DynamoDBReadPolicy: { TableName: !Ref StateTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref StateTable }
 
   FanoutFunction:
     Type: AWS::Serverless::Function

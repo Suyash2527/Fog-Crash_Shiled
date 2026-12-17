@@ -103,9 +103,26 @@ def handler(event, context=None):
     seconds = float(event.get("seconds", config.SIM_MAX_SIM_S))
     kinesis = boto3.client("kinesis")
     table = boto3.resource("dynamodb").Table(os.environ["STATE_TABLE"])
-    result = run(seconds, kinesis=kinesis, stream=os.environ["CAR_STREAM"], table=table, seed=int(event.get("seed", 7)))
+    try:
+        result = run(seconds, kinesis=kinesis, stream=os.environ["CAR_STREAM"], table=table, seed=int(event.get("seed", 7)))
+    finally:
+        mark_idle(table)
     log.info(json.dumps(result))
     return result
+
+
+def mark_idle(table) -> None:
+    """When the run ends, flip RUNNING/PAUSED to IDLE so the next start isn't refused."""
+    try:
+        table.update_item(
+            Key={"pk": "SCENARIO", "sk": "STATE"},
+            UpdateExpression="SET #s = :idle",
+            ConditionExpression="#s IN (:running, :paused)",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":idle": "IDLE", ":running": "RUNNING", ":paused": "PAUSED"},
+        )
+    except Exception as e:  # ConditionalCheckFailed when someone already stopped it
+        log.info("state not changed: %s", type(e).__name__)
 
 
 def main() -> None:

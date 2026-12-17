@@ -42,3 +42,19 @@ def test_pause_holds_the_clock():
     table = FakeTable(["RUNNING", "PAUSED", "PAUSED", "RUNNING", "STOPPED"])
     out = app.run(60, kinesis=k, stream="s", table=table, realtime=False)
     assert out["ticks"] == 2 and out["elapsed_s"] == 2.0
+
+
+class RecordingTable:
+    def __init__(self):
+        self.updates = []
+
+    def update_item(self, **kw):
+        self.updates.append(kw)
+
+
+def test_mark_idle_only_flips_an_active_run():
+    t = RecordingTable()
+    app.mark_idle(t)
+    (call,) = t.updates
+    assert call["ExpressionAttributeValues"][":idle"] == "IDLE"
+    assert "IN (:running, :paused)" in call["ConditionExpression"]

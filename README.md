@@ -47,7 +47,7 @@ Requirements: Python 3.12+, Node 20+.
 # 1. Backend: tests and the simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-pytest backend/tests -q                                   # 29 tests
+pytest backend/tests -q                                   # 30 tests
 
 # 2. Live local feed: the scenario at 1 Hz as Server-Sent Events
 cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 5 to fast-forward
@@ -70,11 +70,13 @@ python -m functions.simulator.app --local --fast --seconds 300   # watch the km 
 
 ## Deploy to AWS (`ap-south-1`)
 
-Needs the AWS CLI signed in to the event account, and the SAM CLI.
+Needs the AWS CLI signed in to the event account, and the SAM CLI. Full step-by-step: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ```bash
 python scripts/build_road.py --out backend/data/yamuna_expressway.geojson   # real road line from Location Routes v2
+bash scripts/preflight.sh     # read-only readiness check
 bash scripts/deploy.sh        # SAM stack fog-crash-shield, then writes web/.env.local
+bash scripts/sim.sh start     # run the scenario on Lambda
 cd backend && python -m functions.simulator.app --local --kinesis --seconds 60   # feed the real stream
 bash scripts/status.sh        # stack, streams, scenario state, fan-out logs
 bash scripts/deploy_web.sh    # Amplify Hosting manual deploy, prints the live URL
