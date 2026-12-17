@@ -241,7 +241,7 @@
   border: 1px solid var(--muted);
 }
 .route__list li:last-child::before { background: var(--sodium); border-color: var(--sodium); }
-.route__n { font-size: 14px; color: var(--muted); padding-left: var(--s4); padding-top: 2px; }
+.route__n { font-size: 14px; color: var(--muted); padding-left: var(--s4); }
 .route__list h3 { font-size: 20px; margin-bottom: var(--s2); }
 .route__list p { font-size: 16px; line-height: 1.5; color: var(--muted); max-width: 52ch; }
 

@@ -73,6 +73,11 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   const me = car.scene
   const myBrake = findMat(me, 'brake_light')?.clone() ?? null
   if (myBrake) me.traverse((o) => { const m = o as THREE.Mesh; if ((m.material as THREE.Material)?.name === 'brake_light') m.material = myBrake })
+  const myPaint = findMat(me, 'car_paint')
+  if (myPaint) {
+    myPaint.metalness = 0.25 // the hero car should read as pale silver under sodium light, not a dark mirror
+    myPaint.roughness = 0.35
+  }
   scene.add(me)
   const headBeam = new THREE.SpotLight('#FFE8C2', 260, 90, 0.38, 0.6, 1.6)
   headBeam.position.set(2.2, 0.7, 0)
