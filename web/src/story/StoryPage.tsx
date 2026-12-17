@@ -106,21 +106,41 @@ export function StoryPage() {
     const kmEl = q('.hud__km-value')[0] as HTMLElement
     const visEl = q('.hud__vis-value')[0] as HTMLElement
 
+    // Cache what apply() needs so a scroll frame never reads layout.
+    const stripSvg = q('.strip svg')[0] as Element
+    let stripW = stripSvg.getBoundingClientRect().width
+    const ro = new ResizeObserver(() => (stripW = stripSvg.getBoundingClientRect().width))
+    ro.observe(stripSvg)
+    const setRoad = gsap.quickSetter(q('.strip__road'), 'clipPath')
+    const setZone = gsap.quickSetter(q('.strip__zone'), 'clipPath')
+    const setCarX = gsap.quickSetter(q('.strip__car'), 'x', 'px')
+    const setFogStrip = gsap.quickSetter(q('.strip__fog'), 'opacity')
+    const setTruck = gsap.quickSetter(q('.strip__truck'), 'opacity')
+    const setFog = gsap.quickSetter(q('.run__fog'), 'opacity')
+    let lastSpeed = -1
+    let lastKm = ''
+    let lastVis = -1
+
     const apply = (p: number) => {
       progressRef.current = p
       sceneRef.current?.setProgress(p)
       const v = driverSpeed(p)
-      speedEl.textContent = String(v)
-      speedEl.dataset.state = v === 0 ? 'stop' : p >= 0.8 ? 'slowing' : 'cruise'
-      kmEl.textContent = driverKm(p).toFixed(1)
-      visEl.textContent = String(visibilityM(p))
+      if (v !== lastSpeed) {
+        lastSpeed = v
+        speedEl.textContent = String(v)
+        speedEl.dataset.state = v === 0 ? 'stop' : p >= 0.8 ? 'slowing' : 'cruise'
+      }
+      const km = driverKm(p).toFixed(1)
+      if (km !== lastKm) kmEl.textContent = lastKm = km
+      const vis = visibilityM(p)
+      if (vis !== lastVis) visEl.textContent = String((lastVis = vis))
       const road = Math.min(1, p / 0.06)
-      gsap.set(q('.strip__road'), { clipPath: `inset(0% ${(1 - road) * 100}% 0% 0%)` })
-      gsap.set(q('.strip__car'), { x: (sx(driverKm(p)) / 1000) * (q('.strip svg')[0] as Element).getBoundingClientRect().width })
-      gsap.set(q('.strip__fog'), { opacity: fogAmount(p) })
-      gsap.set(q('.strip__truck'), { opacity: truckBraking(p) })
-      gsap.set(q('.strip__zone'), { clipPath: `inset(0% 0% 0% ${(1 - zoneDrawn(p)) * 100}%)` })
-      gsap.set(q('.run__fog'), { opacity: fogAmount(p) * (0.85 - overview(p) * 0.6) })
+      setRoad(`inset(0% ${((1 - road) * 100).toFixed(2)}% 0% 0%)`)
+      setCarX((sx(driverKm(p)) / 1000) * stripW)
+      setFogStrip(fogAmount(p))
+      setTruck(truckBraking(p))
+      setZone(`inset(0% 0% 0% ${((1 - zoneDrawn(p)) * 100).toFixed(2)}%)`)
+      setFog(fogAmount(p) * (0.85 - overview(p) * 0.6))
       const c = chapterAt(p)
       setChapter((prev) => (prev === c ? prev : c))
     }
@@ -148,6 +168,7 @@ export function StoryPage() {
           autoSplit: true,
           onSplit: (self) => gsap.from(self.lines, { yPercent: 110, duration: 0.9, stagger: 0.07, ease: ENTER }),
         })
+        gsap.from('.hero__still', { scale: 1.06, opacity: 0, duration: 1.4, ease: ENTER })
         gsap.from('.hero__lede, .hero__plate, .hero__cue', { opacity: 0, duration: 0.6, delay: 0.35, stagger: 0.07, ease: ENTER })
 
         // Signature moment 3: one pinned scene, scrubbed.
@@ -170,7 +191,10 @@ export function StoryPage() {
         }
       },
     )
-    return () => mm.revert()
+    return () => {
+      ro.disconnect()
+      mm.revert()
+    }
   }, [ready])
 
   const ch = CHAPTERS[chapter]
@@ -188,12 +212,23 @@ export function StoryPage() {
       </header>
 
       <section className="hero">
+        <img
+          className="hero__still"
+          src="/story/hero-km110.jpg"
+          srcSet="/story/hero-km110-960.jpg 960w, /story/hero-km110.jpg 1920w"
+          sizes="100vw"
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          decoding="async"
+        />
+        <div className="hero__scrim" aria-hidden="true" />
         <Fog className="hero__fog" />
         <div className="hero__grid">
           <p className="hero__plate num">
             <span>Yamuna Expressway</span>
             <span>km 127</span>
-            <span>02:14 IST</span>
+            <span className="hero__plate-time">02:14 IST</span>
             <span className="hero__plate-hot">vis 40 m</span>
           </p>
           <h1 className="hero__title">Fog hides the stop ahead. We say it out loud, in time.</h1>

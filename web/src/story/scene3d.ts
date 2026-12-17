@@ -17,8 +17,11 @@ const INK = new THREE.Color('#090C10')
 const FOG_TINT = new THREE.Color('#1A1F26')
 
 export async function createStoryScene(canvas: HTMLCanvasElement): Promise<StoryScene> {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  // Cap the pixel ratio: a full-viewport scene at DPR 2 is four times the fragments for little gain
+  // under fog. Antialias only where the ratio is 1, where edges would otherwise shimmer.
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.25, powerPreference: 'high-performance', stencil: false })
+  renderer.setPixelRatio(dpr)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.85
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -54,8 +57,8 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     tiles.push(t)
   }
   const lampLights: THREE.PointLight[] = []
-  for (let i = 0; i < 8; i++) {
-    const l = new THREE.PointLight('#F2A33A', 22, 34, 1.8)
+  for (let i = 0; i < 4; i++) {
+    const l = new THREE.PointLight('#F2A33A', 34, 36, 1.8)
     scene.add(l)
     lampLights.push(l)
   }
@@ -129,9 +132,8 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
   let progress = 0
   let raf = 0
   let dirty = true
-  const timer = new THREE.Timer()
 
-  function layout(p: number, t: number) {
+  function layout(p: number) {
     const km = driverKm(p)
     const x = km * 1000 // world metres along the road
     me.position.set(x, 0, LANE_Z[1])
@@ -142,14 +144,14 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     const first = Math.floor((centre - TILE * (3 + up * 13)) / TILE) * TILE
     tiles.forEach((tile, i) => tile.position.set(first + i * TILE, 0, 0))
     const lampFirst = Math.floor((x - 30) / 30) * 30 + 15
-    lampLights.forEach((l, i) => l.position.set(lampFirst + Math.floor(i / 2) * 30, 10.4, i % 2 ? 2.55 : -2.55))
+    lampLights.forEach((l, i) => l.position.set(lampFirst + (i - 1) * 30, 10.2, 0))
 
     const fog = fogAmount(p)
     const fogObj = scene.fog as THREE.FogExp2
     fogObj.density = (0.004 + fog * 0.045) * (1 - 0.72 * reveal(p)) * (1 - 0.985 * up)
     fogObj.color.copy(INK).lerp(FOG_TINT, fog)
     ;(scene.background as THREE.Color).copy(fogObj.color)
-    lampLights.forEach((l) => (l.intensity = 22 - fog * 8))
+    lampLights.forEach((l) => (l.intensity = 34 - fog * 12))
     scene.environmentIntensity = 0.6 + up * 2.4
 
     // Truck stands at km 127 once braked; before that it drives ahead at 60 to 0 km/h.
@@ -165,7 +167,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     const flowing = 1 - Math.min(1, Math.max(0, (p - 0.55) / 0.15))
     traffic.forEach((c, i) => {
       const lane = LANE_Z[[0, 2, 0, 2][i]]
-      const rel = [24, -18, 60, 38][i] + Math.sin(t * 0.25 + i) * 2 + (1 - flowing) * 400
+      const rel = [24, -18, 60, 38][i] + (1 - flowing) * 400
       c.position.set(x + rel, 0, lane)
       c.visible = flowing > 0.02
     })
@@ -183,7 +185,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.1 + up * 0.6, -7.75)
     zoneEdge.scale.x = 1 + up * 20
     zone.visible = zoneEdge.visible = drawn > 0
-    zoneMat.opacity = 0.2 + up * 0.45 + 0.06 * Math.sin(t * 3) * (0.5 + 0.5 * Math.sin(t * 3))
+    zoneMat.opacity = 0.22 + up * 0.4
 
     if (myBrake) myBrake.emissiveIntensity = 3 + driverBraking(p) * 16
 
@@ -197,14 +199,41 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     camera.lookAt(chaseAt.lerp(highAt, up))
   }
 
-  function frame() {
+  // Render on demand: only when progress or size changed and the canvas is on screen.
+  let visible = true
+  const io = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting
+    if (visible) dirty = true
+  })
+  io.observe(canvas)
+
+  // Adaptive resolution: if back-to-back frames run slow while scrolling, step the pixel ratio
+  // down (1.5 -> 1 -> 0.75) so the scroll stays fluid on integrated GPUs.
+  const steps = [dpr, 1, 0.75].filter((v, i, a) => v <= dpr && a.indexOf(v) === i)
+  let step = 0
+  let lastRender = 0
+  const slow: number[] = []
+
+  function frame(now: number) {
     raf = requestAnimationFrame(frame)
-    timer.update()
-    const t = timer.getElapsed()
-    if (!dirty && document.hidden) return
-    layout(progress, t)
+    if (!dirty || !visible || document.hidden) return
+    layout(progress)
     renderer.render(scene, camera)
     dirty = false
+    const gap = now - lastRender
+    lastRender = now
+    if (gap > 0 && gap < 100) {
+      slow.push(gap)
+      if (slow.length >= 24) {
+        const sorted = [...slow].sort((a, b) => a - b)
+        if (sorted[12] > 22 && step < steps.length - 1) {
+          step++
+          renderer.setPixelRatio(steps[step])
+          resize()
+        }
+        slow.length = 0
+      }
+    }
   }
 
   function resize() {
@@ -220,11 +249,18 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
 
   const ro = new ResizeObserver(resize)
   ro.observe(canvas)
+  // Compile every shader up front (zone and brake materials included) so the first scroll into
+  // the scene does not hitch on shader compilation.
+  zone.visible = zoneEdge.visible = true
+  layout(0)
+  zone.visible = zoneEdge.visible = true
+  await renderer.compileAsync(scene, camera)
   resize()
-  frame()
+  raf = requestAnimationFrame(frame)
 
   return {
     setProgress(p) {
+      if (p === progress) return
       progress = p
       dirty = true
     },
@@ -232,6 +268,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     dispose() {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      io.disconnect()
       renderer.dispose()
       scene.traverse((o) => {
         const m = o as THREE.Mesh

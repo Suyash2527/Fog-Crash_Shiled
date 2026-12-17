@@ -28,7 +28,7 @@ function noiseTile(size: number, cell: number, seed: number): string {
       img.data[i] = 205
       img.data[i + 1] = 212
       img.data[i + 2] = 220
-      img.data[i + 3] = Math.round(Math.pow(v, 1.6) * 120)
+      img.data[i + 3] = Math.round(30 + v * v * 90) // a floor of haze, so it reads as fog, not blotches
     }
   }
   g.putImageData(img, 0, 0)
@@ -40,16 +40,25 @@ export function Fog({ className = '', density = 1 }: { className?: string; densi
   const b = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!a.current || !b.current) return
-    a.current.style.backgroundImage = `url(${noiseTile(256, 128, 7)})`
-    b.current.style.backgroundImage = `url(${noiseTile(256, 64, 19)})`
+    const host = a.current?.parentElement
+    if (!a.current || !b.current || !host) return
+    // Small, already-smooth tiles upscaled by the browser: soft fog with no CSS blur filter.
+    a.current.style.backgroundImage = `url(${noiseTile(128, 32, 7)})`
+    b.current.style.backgroundImage = `url(${noiseTile(128, 16, 19)})`
+    const tweens: gsap.core.Tween[] = []
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       // Each layer is one tile wider than the frame, so a one-tile move loops without a seam.
-      gsap.fromTo(a.current, { x: 0 }, { x: -1024, duration: 90, ease: 'none', repeat: -1 })
-      gsap.fromTo(b.current, { x: -512, y: 0 }, { x: 0, y: -32, duration: 48, ease: 'none', repeat: -1, yoyo: true })
+      tweens.push(gsap.fromTo(a.current, { x: 0 }, { x: -1024, duration: 80, ease: 'none', repeat: -1, force3D: true }))
+      tweens.push(gsap.fromTo(b.current, { x: -640, y: 0 }, { x: 0, y: -32, duration: 44, ease: 'none', repeat: -1, yoyo: true, force3D: true }))
     })
-    return () => mm.revert()
+    // Only drift while on screen.
+    const io = new IntersectionObserver(([e]) => tweens.forEach((t) => (e.isIntersecting ? t.play() : t.pause())))
+    io.observe(host)
+    return () => {
+      io.disconnect()
+      mm.revert()
+    }
   }, [])
 
   return (
