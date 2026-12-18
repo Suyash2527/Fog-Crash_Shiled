@@ -33,10 +33,15 @@ def _sign(url: str, body: bytes, region: str) -> dict[str, str]:
 
 
 def publish(channel: str, events: list[dict], domain: str | None = None, region: str | None = None) -> None:
-    """POST events to https://{EVENTS_HTTP_DOMAIN}/event in batches of at most 5."""
-    domain = domain or os.environ["EVENTS_HTTP_DOMAIN"]
+    """POST events to https://{EVENTS_HTTP_DOMAIN}/event in batches of at most 5.
+
+    EVENTS_HTTP_URL, when set, replaces that URL (the local AWS emulator stack points it at
+    its own AppSync Events stand-in, e.g. http://127.0.0.1:8787/event)."""
     region = region or os.environ.get("AWS_REGION", config.REGION)
-    url = f"https://{domain}/event"
+    url = os.environ.get("EVENTS_HTTP_URL") if domain is None else None
+    if not url:
+        domain = domain or os.environ["EVENTS_HTTP_DOMAIN"]
+        url = f"https://{domain}/event"
     size = config.EVENTS_MAX_PER_REQUEST
     for i in range(0, len(events), size):
         batch = events[i : i + size]

@@ -1,0 +1,2 @@
+# Local AWS emulator for scripts/windows-setup.ps1 -LocalAws (Apache-2.0, pure Python, no Docker).
+moto[server]>=5.1

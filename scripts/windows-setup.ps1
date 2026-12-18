@@ -4,6 +4,13 @@
 # First run installs what is missing (Python 3.12, Node 20 LTS) with winget, sets up the
 # backend and web app, then starts the simulator and the web app in two windows and opens the
 # browser. Later runs skip the installs and just start everything.
+#
+# Local AWS mode: run the real Lambdas against Moto, a free open-source AWS emulator (no account,
+# no Docker): DynamoDB, Kinesis, S3, Polly and AppSync in Moto on port 4566, the Lambda event
+# wiring, AppSync Events publish and Location geofences in backend/localaws/stack.py on port 8787.
+#   powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1 -LocalAws
+#   (or double-click scripts\windows-local-aws.cmd)
+param([switch]$LocalAws)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -48,6 +55,11 @@ if (-not (Test-Path '.venv\Scripts\python.exe')) {
 }
 & .venv\Scripts\python.exe -m pip install -q --upgrade pip
 & .venv\Scripts\python.exe -m pip install -q -r backend\requirements-dev.txt
+if ($LocalAws) {
+  Write-Host 'Installing the local AWS emulator (Moto) ...'
+  & .venv\Scripts\python.exe -m pip install -q -r backend\requirements-local-aws.txt
+  if ($LASTEXITCODE -ne 0) { throw 'Could not install Moto.' }
+}
 Write-Host 'Running backend tests ...'
 & .venv\Scripts\python.exe -m pytest backend\tests -q
 if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed; see above.' }
@@ -60,7 +72,13 @@ Pop-Location
 
 # Start both servers in their own windows (close a window to stop it)
 $py = Join-Path $Root '.venv\Scripts\python.exe'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\backend'; `$host.UI.RawUI.WindowTitle='FCS simulator'; & '$py' -m functions.simulator.serve --port 8787 --paused"
+if ($LocalAws) {
+  $moto = Join-Path $Root '.venv\Scripts\moto_server.exe'
+  Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.WindowTitle='FCS AWS emulator'; & '$moto' -H 127.0.0.1 -p 4566"
+  Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\backend'; `$host.UI.RawUI.WindowTitle='FCS Lambdas (local AWS)'; & '$py' -m localaws.stack"
+} else {
+  Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\backend'; `$host.UI.RawUI.WindowTitle='FCS simulator'; & '$py' -m functions.simulator.serve --port 8787 --paused"
+}
 Start-Process powershell -ArgumentList '-NoExit', '-Command', "Set-Location '$Root\web'; `$host.UI.RawUI.WindowTitle='FCS web'; npm.cmd run dev -- --port 5173 --strictPort"
 
 Write-Host 'Waiting for the web app ...'
@@ -70,4 +88,8 @@ for ($i = 0; $i -lt 60; $i++) {
 Start-Process 'http://localhost:5173'
 Start-Process 'http://localhost:5173/drive'
 Write-Host "`nReady. Control room: http://localhost:5173 (press Start). Driver screen: http://localhost:5173/drive (tap Start drive)." -ForegroundColor Green
-Write-Host 'To stop: close the two windows named FCS simulator and FCS web.'
+if ($LocalAws) {
+  Write-Host 'Running on the local AWS emulator. To stop: close the windows named FCS AWS emulator, FCS Lambdas (local AWS) and FCS web.'
+} else {
+  Write-Host 'To stop: close the two windows named FCS simulator and FCS web.'
+}

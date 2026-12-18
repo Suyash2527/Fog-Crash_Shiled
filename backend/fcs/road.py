@@ -90,6 +90,21 @@ class Road:
         heading = self.bearing_at(km, dir)
         return offset(self.centre_at(km), (heading - 90.0) % 360.0, self.offset_m + extra_left_m)
 
+    def km_near(self, p: Coord) -> float:
+        """km of the centre-line point nearest p (projects onto each segment in a local flat frame)."""
+        best_d2, best_km = math.inf, 0.0
+        for i, (a, b) in enumerate(zip(self.coords, self.coords[1:])):
+            k = math.cos(math.radians(a[1]))
+            ax, ay, bx, by, px, py = a[0] * k, a[1], b[0] * k, b[1], p[0] * k, p[1]
+            dx, dy = bx - ax, by - ay
+            seg2 = dx * dx + dy * dy
+            t = 0.0 if seg2 == 0 else min(1.0, max(0.0, ((px - ax) * dx + (py - ay) * dy) / seg2))
+            d2 = (ax + dx * t - px) ** 2 + (ay + dy * t - py) ** 2
+            if d2 < best_d2:
+                best_d2 = d2
+                best_km = self._cum_km[i] + (self._cum_km[i + 1] - self._cum_km[i]) * t
+        return best_km
+
     def slice(self, km_from: float, km_to: float) -> list[Coord]:
         """Centre-line coordinates from km_from to km_to (in increasing km order)."""
         a, b = sorted((self._clamp(km_from), self._clamp(km_to)))
