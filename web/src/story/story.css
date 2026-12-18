@@ -54,9 +54,7 @@
   background: oklch(15.3% 0.010 255.4 / 0.92);
 }
 .topbar__mark { font-size: 16px; font-weight: 800; text-decoration: none; letter-spacing: -0.01em; }
-.topbar__nav { margin-left: auto; display: flex; gap: var(--s4); font-size: 14px; }
-.topbar__nav a { color: var(--muted); text-decoration: none; transition: color 160ms var(--ease-enter); }
-.topbar__nav a:hover { color: var(--text); }
+.topbar .site-nav { margin-left: auto; }
 
 /* ---------- hero ---------- */
 .hero {
@@ -98,6 +96,9 @@
   background: linear-gradient(180deg, oklch(15.3% 0.010 255.4 / 0.2) 0%, oklch(15.3% 0.010 255.4 / 0.9) 78%);
 }
 .hero__fog { opacity: 0.4; }
+.hero__cues { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
+.hero__skip { font-size: 14px; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; transition: color 160ms var(--ease-move); }
+.hero__skip:hover { color: var(--text); }
 /* the photograph sits over our own render, which stays as the fallback if the photo cannot load */
 .hero__photo {
   position: absolute;
