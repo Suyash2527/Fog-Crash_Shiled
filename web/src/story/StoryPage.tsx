@@ -72,11 +72,12 @@ export function StoryPage() {
     const canvas = canvasRef.current
     if (!run || !canvas) return
     let cancelled = false
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return
-        io.disconnect()
-        import('./scene3d')
+    let started = false
+    const load = () => {
+      if (started) return
+      started = true
+      io.disconnect()
+      import('./scene3d')
           .then((m) => m.createStoryScene(canvas))
           .then((s) => {
             if (cancelled) return s.dispose()
@@ -85,15 +86,18 @@ export function StoryPage() {
             setHas3d(true)
           })
           .catch((e) => console.warn('3D scene unavailable, keeping the SVG story', e))
-      },
-      { rootMargin: '100% 0px' },
-    )
+    }
+    // Build the 3D scene (model decode, lighting, shader compile) while the visitor reads the hero,
+    // not mid-scroll where it showed as a one-second freeze; scrolling near it still starts it early.
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && load(), { rootMargin: '100% 0px' })
     io.observe(run)
+    const idle = (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200)))(load, { timeout: 2500 })
     const onResize = () => sceneRef.current?.resize()
     window.addEventListener('resize', onResize)
     return () => {
       cancelled = true
       io.disconnect()
+      ;(window.cancelIdleCallback ?? window.clearTimeout)(idle)
       window.removeEventListener('resize', onResize)
       sceneRef.current?.dispose()
       sceneRef.current = null
