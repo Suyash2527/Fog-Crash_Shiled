@@ -249,3 +249,8 @@ body::after {
   .cr-meter { transition: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* Driver screen */
+.drv-pill { border: 1px solid currentColor; border-radius: 999px; }
+.drv-track { transition: transform 900ms var(--ease-move); }
+@media (prefers-reduced-motion: reduce) { .drv-track { transition: none; } }
