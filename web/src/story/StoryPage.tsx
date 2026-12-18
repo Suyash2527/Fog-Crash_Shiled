@@ -72,11 +72,12 @@ export function StoryPage() {
     const canvas = canvasRef.current
     if (!run || !canvas) return
     let cancelled = false
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return
-        io.disconnect()
-        import('./scene3d')
+    let started = false
+    const load = () => {
+      if (started) return
+      started = true
+      io.disconnect()
+      import('./scene3d')
           .then((m) => m.createStoryScene(canvas))
           .then((s) => {
             if (cancelled) return s.dispose()
@@ -85,15 +86,18 @@ export function StoryPage() {
             setHas3d(true)
           })
           .catch((e) => console.warn('3D scene unavailable, keeping the SVG story', e))
-      },
-      { rootMargin: '100% 0px' },
-    )
+    }
+    // Build the 3D scene (model decode, lighting, shader compile) while the visitor reads the hero,
+    // not mid-scroll where it showed as a one-second freeze; scrolling near it still starts it early.
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && load(), { rootMargin: '100% 0px' })
     io.observe(run)
+    const idle = (window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200)))(load, { timeout: 2500 })
     const onResize = () => sceneRef.current?.resize()
     window.addEventListener('resize', onResize)
     return () => {
       cancelled = true
       io.disconnect()
+      ;(window.cancelIdleCallback ?? window.clearTimeout)(idle)
       window.removeEventListener('resize', onResize)
       sceneRef.current?.dispose()
       sceneRef.current = null
@@ -297,8 +301,8 @@ export function StoryPage() {
               <motion.div
                 key={ch.n}
                 className="chapter"
-                initial={{ opacity: 0, clipPath: 'inset(0% 0% 100% 0%)' }}
-                animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } }}
+                initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } }}
                 exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.7, 0, 0.84, 0] } }}
               >
                 <ChapterBody c={ch} />
@@ -306,6 +310,24 @@ export function StoryPage() {
             </AnimatePresence>
           </div>
         </div>
+
+        {/* the last chapter shows what the driver's phone says at that moment */}
+        <AnimatePresence>
+          {chapter === CHAPTERS.length - 1 && (
+            <motion.div
+              className="drv-mini"
+              aria-hidden="true"
+              initial={{ opacity: 0, y: 24, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <span className="drv-mini__lead">Driver's phone · Slow to</span>
+              <span className="drv-mini__num">40</span>
+              <span className="drv-mini__unit num">km/h</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="strip" aria-hidden="true">
           <svg viewBox="0 -28 1000 64" preserveAspectRatio="none">

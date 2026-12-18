@@ -51,7 +51,7 @@
   gap: var(--s4);
   padding: var(--s3) var(--s4);
   border-bottom: 1px solid var(--line);
-  background: oklch(15.3% 0.010 255.4 / 0.92);
+  background: rgb(18 19 20 / 0.92);
 }
 .topbar__mark { font-size: 16px; font-weight: 800; text-decoration: none; letter-spacing: -0.01em; }
 .topbar .site-nav { margin-left: auto; }
@@ -93,7 +93,7 @@
 .hero__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, oklch(15.3% 0.010 255.4 / 0.2) 0%, oklch(15.3% 0.010 255.4 / 0.9) 78%);
+  background: linear-gradient(180deg, rgb(18 19 20 / 0.2) 0%, rgb(18 19 20 / 0.9) 78%);
 }
 .hero__fog { opacity: 0.4; }
 .hero__cues { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
@@ -215,7 +215,7 @@
   grid-template-columns: repeat(3, auto) 1fr;
   align-items: start;
   border-bottom: 1px solid var(--line);
-  background: oklch(15.3% 0.010 255.4 / 0.72);
+  background: rgb(18 19 20 / 0.72);
 }
 .hud__cell { display: grid; gap: var(--s1); padding: var(--s2) var(--s3); border-right: 1px solid var(--line); }
 .hud__label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -333,7 +333,7 @@
 /* ---------- 768+ ---------- */
 @media (min-width: 768px) {
   .hero__plate-time { display: inline; }
-  .hero__scrim { background: linear-gradient(90deg, oklch(15.3% 0.010 255.4 / 0.94) 0%, oklch(15.3% 0.010 255.4 / 0.6) 48%, oklch(15.3% 0.010 255.4 / 0.05) 100%); }
+  .hero__scrim { background: linear-gradient(90deg, rgb(18 19 20 / 0.94) 0%, rgb(18 19 20 / 0.6) 48%, rgb(18 19 20 / 0.05) 100%); }
   .pre { grid-template-columns: auto auto; grid-template-rows: auto; justify-content: center; gap: var(--s9); }
   .pre__map { grid-row: auto; height: min(64vh, 560px); }
   .strip__ticks .is-minor { display: inline; }
@@ -352,7 +352,7 @@
     padding: var(--s5);
     border: 1px solid var(--line);
     border-radius: 2px;
-    background: oklch(15.3% 0.010 255.4 / 0.9);
+    background: rgb(18 19 20 / 0.9);
   }
   .run--pinned .chapter__title { font-size: 28px; }
   .run--pinned .chapter__body { font-size: 16px; }
@@ -394,3 +394,65 @@
   .sight { padding-right: var(--s8); }
   .sight__lead figcaption { padding-left: var(--s8); }
 }
+
+/* ---------- Calm revamp (18 Dec): fewer boxes, bigger words, the 3D road carries the page ---------- */
+.run--pinned .hud {
+  top: 57px;
+  border-bottom: 0;
+  background: linear-gradient(180deg, rgb(18 19 20 / 0.85), rgb(18 19 20 / 0));
+  padding-bottom: var(--s7);
+}
+.hud__cell { border-right: 0; padding-right: var(--s5); }
+.hud__label { text-transform: none; letter-spacing: 0; }
+.hud__value { font-size: 20px; }
+.hud__speed-value { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.05em; }
+.run--pinned .chapters {
+  background: linear-gradient(0deg, rgb(18 19 20 / 0.96) 55%, rgb(18 19 20 / 0));
+  border-top: 0;
+  padding-top: var(--s8);
+}
+.run--pinned .chapter__title { font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; }
+.run--pinned .chapter__body { font-size: 16px; color: var(--text); opacity: 0.78; }
+.chapter__km { font-size: 14px; }
+.drv-mini { display: none; }
+@media (min-width: 768px) {
+  .run--pinned .chapters {
+    left: 0;
+    width: min(46vw, 620px);
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: var(--s10) var(--s6) calc(var(--s9) + var(--s6));
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(90deg, rgb(18 19 20 / 0.92) 0%, rgb(18 19 20 / 0.7) 55%, rgb(18 19 20 / 0) 100%);
+  }
+  .run--pinned .chapters__live { max-width: 30rem; }
+  .run--pinned .chapter__title { font-size: 40px; }
+  .run--pinned .chapter__body { font-size: 18px; line-height: 1.55; }
+  .drv-mini {
+    display: grid;
+    position: absolute;
+    right: var(--s6);
+    bottom: calc(var(--s9) + var(--s6));
+    width: 200px;
+    padding: var(--s4);
+    gap: var(--s1);
+    border-radius: 20px;
+    background: var(--sodium);
+    color: var(--ink);
+    text-align: center;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+  }
+  .drv-mini__lead { font-size: 14px; }
+  .drv-mini__num { font-family: var(--font-display); font-weight: 800; font-size: 72px; line-height: 0.9; letter-spacing: -0.05em; }
+  .drv-mini__unit { font-size: 14px; }
+}
+@media (min-width: 1200px) {
+  .run--pinned .chapters { left: 0; width: min(46vw, 680px); padding-left: var(--s8); bottom: 0; }
+  .run--pinned .chapter__title { font-size: 48px; }
+  .drv-mini { right: var(--s8); }
+}
+/* Calm: the speed is the one instrument; the chapter line and the strip below already give km and fog. */
+.run--pinned .hud__cell { display: none; }

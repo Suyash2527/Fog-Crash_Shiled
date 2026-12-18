@@ -12,3 +12,13 @@ describe('distanceLabel', () => {
     expect(distanceLabel(undefined)).toBe('')
   })
 })
+
+describe('approach', () => {
+  it('runs from 0 at 3 km to 1 at the stop', async () => {
+    const { approach } = await import('./DriveScreen')
+    expect(approach(3000)).toBe(0)
+    expect(approach(1500)).toBe(0.5)
+    expect(approach(0)).toBe(1)
+    expect(approach(5000)).toBe(0)
+  })
+})

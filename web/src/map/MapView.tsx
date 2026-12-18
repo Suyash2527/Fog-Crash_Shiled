@@ -41,7 +41,7 @@ maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
 const FALLBACK_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {},
-  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0B0F14' } }],
+  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#121314' } }],
 }
 
 export interface MapApi {

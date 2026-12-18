@@ -13,3 +13,10 @@ describe('pickVoice', () => {
     expect(pickVoice([v('en-IN')], 'hi')).toBeUndefined()
   })
 })
+
+describe('pickVoice prefers natural voices', () => {
+  it('takes a neural voice over an older one in the same language', () => {
+    const voices = [{ lang: 'en-IN', name: 'Microsoft Ravi' }, { lang: 'en-IN', name: 'Microsoft Neerja Online (Natural)' }] as SpeechSynthesisVoice[]
+    expect(pickVoice(voices, 'en')?.name).toContain('Natural')
+  })
+})

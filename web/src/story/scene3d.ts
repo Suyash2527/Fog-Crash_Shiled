@@ -13,7 +13,7 @@ const TILE = 60 // metres per road.glb tile
 const TILES = 32
 const LANE_Z = [-4.25, -7.75, -11.25] // our carriageway (keep left, travelling +X)
 const ONCOMING_Z = [4.25, 7.75, 11.25]
-const INK = new THREE.Color('#090C10')
+const INK = new THREE.Color('#121314')
 const FOG_TINT = new THREE.Color('#1A1F26')
 
 export async function createStoryScene(canvas: HTMLCanvasElement): Promise<StoryScene> {
@@ -136,7 +136,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
 
   const lorry = truck.scene
   const lorryBrake = findMat(lorry, 'brake_light')
-  const lorryGlow = new THREE.PointLight('#FF4A3D', 0, 18, 2)
+  const lorryGlow = new THREE.PointLight('#FF3B30', 0, 18, 2)
   lorryGlow.position.set(-5.5, 1.2, 0)
   lorry.add(lorryGlow)
   scene.add(lorry)
@@ -167,12 +167,12 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
 
   // The danger zone: a hazard-red strip on our carriageway, drawn back from the truck. It ignores
   // fog on purpose: the driver cannot see the stop, but the system can.
-  const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF4A3D', transparent: true, opacity: 0.32, fog: false, depthWrite: false })
+  const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', transparent: true, opacity: 0.18, fog: false, depthWrite: false })
   const zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 11.5), zoneMat)
   zone.rotation.x = -Math.PI / 2
   zone.position.y = 0.03
   scene.add(zone)
-  const zoneEdgeMat = new THREE.MeshBasicMaterial({ color: '#FF4A3D', fog: false })
+  const zoneEdgeMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', fog: false })
   const zoneEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 11.5), zoneEdgeMat)
   zoneEdge.rotation.x = -Math.PI / 2
   zoneEdge.position.y = 0.04
@@ -245,7 +245,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.1 + up * 0.6, -7.75)
     zoneEdge.scale.x = 1 + up * 20
     zone.visible = zoneEdge.visible = drawn > 0
-    zoneMat.opacity = 0.22 + up * 0.4
+    zoneMat.opacity = 0.12 + up * 0.22
 
     if (myBrake) myBrake.emissiveIntensity = 3 + driverBraking(p) * 16
 

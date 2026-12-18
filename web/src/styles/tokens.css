@@ -1,16 +1,16 @@
 /* Fog Crash Shield design tokens: "Control room, 2 AM, km 127". See docs/PLAN.md, Phase 4.
-   Colour in OKLCH (hex in comments), one type scale, one spacing scale, one radius system. */
+   Palette "road-sign graphite" (18 Dec): graphite like a sign back, caution-sign yellow for slow, signal red for stopped, green for flowing, one type scale, one spacing scale, one radius system. */
 @import "tailwindcss";
 
 @theme {
-  --color-ink: oklch(15.3% 0.010 255.4);     /* #090C10 page */
-  --color-asphalt: oklch(19.4% 0.014 258.4); /* #11151B surfaces */
-  --color-line: oklch(26.2% 0.020 254.8);    /* #1E252E hairlines */
-  --color-text: oklch(93.8% 0.009 247.9);    /* #E6EBF0 */
-  --color-muted: oklch(62.2% 0.023 252.6);   /* #7D8895 */
-  --color-sodium: oklch(77.6% 0.148 69.4);   /* #F2A33A accent, <= 10% of a page */
-  --color-hazard: oklch(66.8% 0.219 28.6);   /* #FF4A3D danger zones and the stop only */
-  --color-clear: oklch(77.4% 0.150 163.7);   /* #39D39B free-flowing traffic only */
+  --color-ink: #121314;
+  --color-asphalt: #1A1C1E;
+  --color-line: #2A2D30;
+  --color-text: #F4F4F2;
+  --color-muted: #9A9C9E;
+  --color-sodium: #FFD23F;
+  --color-hazard: #FF3B30;
+  --color-clear: #34C77B;
   --color-fog: oklch(85% 0.012 250 / 0.10);
 
   --font-display: "Overpass", "IBM Plex Sans Devanagari", sans-serif;
@@ -40,14 +40,14 @@
 }
 
 :root {
-  --ink: oklch(15.3% 0.010 255.4);
-  --asphalt: oklch(19.4% 0.014 258.4);
-  --line: oklch(26.2% 0.020 254.8);
-  --text: oklch(93.8% 0.009 247.9);
-  --muted: oklch(62.2% 0.023 252.6);
-  --sodium: oklch(77.6% 0.148 69.4);
-  --hazard: oklch(66.8% 0.219 28.6);
-  --clear: oklch(77.4% 0.150 163.7);
+  --ink: #121314;
+  --asphalt: #1A1C1E;
+  --line: #2A2D30;
+  --text: #F4F4F2;
+  --muted: #9A9C9E;
+  --sodium: #FFD23F;
+  --hazard: #FF3B30;
+  --clear: #34C77B;
   --fog: oklch(85% 0.012 250 / 0.10);
   /* spacing scale: 4 8 12 16 24 32 48 64 96 128 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
@@ -177,9 +177,9 @@ body::after {
   grid-template-areas: "head" "kpis" "map" "rail" "foot";
 }
 .cr-head { grid-area: head; background: var(--ink); }
-.cr-kpis { grid-area: kpis; background: var(--asphalt); }
+.cr-kpis { grid-area: kpis; background: var(--ink); }
 .cr-map { grid-area: map; }
-.cr-rail { grid-area: rail; background: var(--asphalt); }
+.cr-rail { grid-area: rail; background: var(--ink); }
 .cr-foot { grid-area: foot; background: var(--ink); }
 @media (min-width: 1024px) {
   .cr-grid {
@@ -191,17 +191,16 @@ body::after {
 }
 @media (min-width: 1440px) { .cr-grid { grid-template-columns: minmax(0, 1fr) 460px; } }
 
-.cr-kpi + .cr-kpi { border-left-width: 1px; }
-@media (max-width: 1023.98px) {
-  .cr-kpi:nth-child(3) { border-left-width: 0; }
-  .cr-kpi:nth-child(n + 3) { border-top-width: 1px; }
-}
+/* Calm control room (chosen 18 Dec): air instead of dividers between the four numbers. */
+.cr-kpi { padding-block: 24px; }
+@media (min-width: 1024px) { .cr-kpi { padding-block: 28px; } }
+
 
 .cr-btn {
   min-height: 40px;
   padding: 8px 16px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 999px;
   font-size: 16px;
   color: var(--text);
   background: transparent;
@@ -212,11 +211,11 @@ body::after {
 .cr-btn--primary:hover { filter: brightness(1.08); }
 
 /* the newest, worst alert gets a hazard edge and one slow pulse (under 2 Hz, per control-room guidance) */
-.cr-alert--top { box-shadow: inset 3px 0 0 var(--hazard); animation: cr-pulse 1.2s var(--ease-move) 2; }
-@keyframes cr-pulse { 50% { background: color-mix(in oklch, var(--hazard) 14%, transparent); } }
+.cr-alert--top { background: linear-gradient(90deg, color-mix(in oklch, var(--hazard) 14%, transparent), transparent 70%); animation: cr-pulse 1.6s var(--ease-move) 2; }
+@keyframes cr-pulse { 50% { background-color: color-mix(in oklch, var(--hazard) 8%, transparent); } }
 
 /* a dark falloff at the edges of the map; ink only, no hue */
-.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, oklch(15.3% 0.010 255.4 / 0.55) 100%); }
+.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(18 19 20 / 0.55) 100%); }
 .cr-live { animation: cr-live 2s var(--ease-move) infinite; }
 @keyframes cr-live { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .cr-live, .cr-alert--top { animation: none; } }
@@ -239,3 +238,19 @@ body::after {
 
 /* Phones: the Visibility tile already names the fog stretch, so the map label would only crowd the road. */
 @media (max-width: 600px) { .fog-label { display: none; } }
+
+/* Motion: the meter slides instead of jumping; pages cross-fade with a short lift (View Transitions). */
+.cr-meter { transition: transform 600ms var(--ease-move); }
+::view-transition-old(root) { animation: vt-out 180ms var(--ease-exit) both; }
+::view-transition-new(root) { animation: vt-in 320ms var(--ease-enter) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-meter { transition: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* Driver screen */
+.drv-pill { border: 1px solid currentColor; border-radius: 999px; }
+.drv-track { transition: transform 900ms var(--ease-move); }
+@media (prefers-reduced-motion: reduce) { .drv-track { transition: none; } }
