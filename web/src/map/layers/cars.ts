@@ -25,9 +25,9 @@ const TWEEN_MS = 1000
 // Speed ramp: under 25 km/h hazard, 50 sodium, 90+ clear (tokens.css).
 export const SPEED_COLOR = [
   'interpolate', ['linear'], ['get', 'speed_kmh'],
-  25, '#FF4A3D',
-  50, '#F2A33A',
-  90, '#39D39B',
+  25, '#FF3B30',
+  50, '#FFD23F',
+  90, '#34C77B',
 ] as unknown as ExpressionSpecification
 
 type Tracked = { from: [number, number]; to: [number, number]; car: Car }
@@ -59,8 +59,8 @@ export class CarsLayer {
       filter: ['all', ['<', ['get', 'speed_kmh'], 5], ['!=', ['get', 'kind'], 'driver']],
       paint: {
         'circle-radius': 10,
-        'circle-color': 'rgba(255,74,61,0.10)',
-        'circle-stroke-color': '#FF4A3D',
+        'circle-color': 'rgba(255,59,48,0.10)',
+        'circle-stroke-color': '#FF3B30',
         'circle-stroke-width': 1,
         'circle-stroke-opacity': 0.6,
       },
@@ -76,7 +76,7 @@ export class CarsLayer {
           13, ['match', ['get', 'kind'], ['bus', 'truck'], 6, 4],
           17, ['match', ['get', 'kind'], ['bus', 'truck'], 10, 7]],
         'circle-color': SPEED_COLOR,
-        'circle-stroke-color': '#090C10',
+        'circle-stroke-color': '#121314',
         'circle-stroke-width': 1,
       },
     })
@@ -88,7 +88,7 @@ export class CarsLayer {
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 8, 17, 12],
         'circle-color': 'rgba(0,0,0,0)',
-        'circle-stroke-color': '#E6EBF0',
+        'circle-stroke-color': '#F4F4F2',
         'circle-stroke-width': 2.5,
       },
     })
@@ -127,7 +127,7 @@ export class CarsLayer {
       const phase = (now % 2000) / 2000 // one pulse every 2 s
       this.map.setPaintProperty('fcs-stopped', 'circle-radius', 8 + phase * 14)
       this.map.setPaintProperty('fcs-stopped', 'circle-stroke-opacity', 0.75 * (1 - phase))
-      this.map.setPaintProperty('fcs-stopped', 'circle-color', `rgba(255,74,61,${0.16 * (1 - phase)})`)
+      this.map.setPaintProperty('fcs-stopped', 'circle-color', `rgba(255,59,48,${0.16 * (1 - phase)})`)
     }
     const features = [...this.tracked.values()].map(({ from, to, car }) => ({
       type: 'Feature' as const,

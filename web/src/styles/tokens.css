@@ -1,16 +1,16 @@
 /* Fog Crash Shield design tokens: "Control room, 2 AM, km 127". See docs/PLAN.md, Phase 4.
-   Colour in OKLCH (hex in comments), one type scale, one spacing scale, one radius system. */
+   Palette "road-sign graphite" (18 Dec): graphite like a sign back, caution-sign yellow for slow, signal red for stopped, green for flowing, one type scale, one spacing scale, one radius system. */
 @import "tailwindcss";
 
 @theme {
-  --color-ink: oklch(15.3% 0.010 255.4);     /* #090C10 page */
-  --color-asphalt: oklch(19.4% 0.014 258.4); /* #11151B surfaces */
-  --color-line: oklch(26.2% 0.020 254.8);    /* #1E252E hairlines */
-  --color-text: oklch(93.8% 0.009 247.9);    /* #E6EBF0 */
-  --color-muted: oklch(62.2% 0.023 252.6);   /* #7D8895 */
-  --color-sodium: oklch(77.6% 0.148 69.4);   /* #F2A33A accent, <= 10% of a page */
-  --color-hazard: oklch(66.8% 0.219 28.6);   /* #FF4A3D danger zones and the stop only */
-  --color-clear: oklch(77.4% 0.150 163.7);   /* #39D39B free-flowing traffic only */
+  --color-ink: #121314;
+  --color-asphalt: #1A1C1E;
+  --color-line: #2A2D30;
+  --color-text: #F4F4F2;
+  --color-muted: #9A9C9E;
+  --color-sodium: #FFD23F;
+  --color-hazard: #FF3B30;
+  --color-clear: #34C77B;
   --color-fog: oklch(85% 0.012 250 / 0.10);
 
   --font-display: "Overpass", "IBM Plex Sans Devanagari", sans-serif;
@@ -40,14 +40,14 @@
 }
 
 :root {
-  --ink: oklch(15.3% 0.010 255.4);
-  --asphalt: oklch(19.4% 0.014 258.4);
-  --line: oklch(26.2% 0.020 254.8);
-  --text: oklch(93.8% 0.009 247.9);
-  --muted: oklch(62.2% 0.023 252.6);
-  --sodium: oklch(77.6% 0.148 69.4);
-  --hazard: oklch(66.8% 0.219 28.6);
-  --clear: oklch(77.4% 0.150 163.7);
+  --ink: #121314;
+  --asphalt: #1A1C1E;
+  --line: #2A2D30;
+  --text: #F4F4F2;
+  --muted: #9A9C9E;
+  --sodium: #FFD23F;
+  --hazard: #FF3B30;
+  --clear: #34C77B;
   --fog: oklch(85% 0.012 250 / 0.10);
   /* spacing scale: 4 8 12 16 24 32 48 64 96 128 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
@@ -239,3 +239,14 @@ body::after {
 
 /* Phones: the Visibility tile already names the fog stretch, so the map label would only crowd the road. */
 @media (max-width: 600px) { .fog-label { display: none; } }
+
+/* Motion: the meter slides instead of jumping; pages cross-fade with a short lift (View Transitions). */
+.cr-meter { transition: transform 600ms var(--ease-move); }
+::view-transition-old(root) { animation: vt-out 180ms var(--ease-exit) both; }
+::view-transition-new(root) { animation: vt-in 320ms var(--ease-enter) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cr-meter { transition: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

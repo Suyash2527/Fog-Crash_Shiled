@@ -5,7 +5,8 @@
 // numbers shown against their thresholds, red kept for danger only, and every alarm labelled in
 // words and shape as well as colour. Notes: docs/UX-REVIEW.md.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { CountTo } from '../ui/CountTo'
 import { MapView, type MapApi } from '../map/MapView'
 import { isCarsEvent } from '../map/layers/cars'
 import type { ConnectionStatus } from '../realtime/events'
@@ -197,13 +198,16 @@ export function ControlRoom() {
               </div>
             ) : (
               <ol>
+                <AnimatePresence initial={false}>
                 {open.slice(0, 5).map((z, i) => (
                   <motion.li
                     key={z.zone_id}
-                    className="cr-alert border-t border-line first:border-t-0"
-                    initial={{ opacity: 0, x: 12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                    layout="position"
+                    className="cr-alert overflow-hidden border-t border-line first:border-t-0"
+                    initial={{ opacity: 0, x: 24, clipPath: 'inset(0 0 0 100%)' }}
+                    animate={{ opacity: 1, x: 0, clipPath: 'inset(0 0 0 0%)' }}
+                    exit={{ opacity: 0, height: 0, transition: { duration: 0.35, ease: [0.7, 0, 0.84, 0] } }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                   >
                     <div className={`flex flex-col gap-2 p-4 ${i === 0 ? 'cr-alert--top' : ''}`}>
                       <div className="flex items-center gap-2 text-sm">
@@ -224,6 +228,7 @@ export function ControlRoom() {
                     </div>
                   </motion.li>
                 ))}
+                </AnimatePresence>
                 {open.length > 5 && <li className="border-t border-line px-4 py-3 text-sm text-muted">{open.length - 5} more on the map</li>}
               </ol>
             )}
@@ -256,18 +261,22 @@ export function ControlRoom() {
           <Panel title="Event log" grow>
             <ol className="text-base">
               {log.length === 0 && <li className="p-4 text-muted">Nothing yet. Events appear here, newest first.</li>}
+              <AnimatePresence initial={false}>
               {log.map((l) => (
                 <motion.li
                   key={l.id}
+                  layout="position"
                   className="grid grid-cols-[auto_1fr] gap-x-3 border-t border-line px-4 py-3 leading-snug first:border-t-0"
                   initial={{ opacity: 0, x: 12 }}
                   animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0 }}
                   transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <span className="num pt-0.5 text-sm text-muted">{timeOf(l.ts)}</span>
                   <span className={l.tone === 'hazard' ? 'text-hazard' : l.tone === 'clear' ? 'text-clear' : 'text-sodium'}>{l.text}</span>
                 </motion.li>
               ))}
+              </AnimatePresence>
             </ol>
           </Panel>
         </aside>
@@ -353,18 +362,31 @@ function Kpi(props: {
 }) {
   const { label, value, unit, note, state, icon, meter, trend } = props
   return (
-    <div className="cr-kpi flex min-w-0 flex-col gap-2 border-line px-4 py-4 lg:px-6">
+    <div className="cr-kpi relative flex min-w-0 flex-col gap-2 overflow-hidden border-line px-4 py-4 lg:px-6">
+      {/* When a tile turns red, it flashes once so the change is caught from across the room. */}
+      <AnimatePresence>
+        {state === 'hazard' && (
+          <motion.div
+            key="flash"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-hazard"
+            initial={{ opacity: 0.22 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+          />
+        )}
+      </AnimatePresence>
       <div className="flex items-center gap-2 text-sm text-muted">
         {icon && <span className={state ? TONE[state] : ''}>{icon}</span>}
         {label}
       </div>
       <div className={`num flex items-baseline gap-1.5 text-[40px] font-semibold leading-none lg:text-[56px] ${state ? TONE[state] : 'text-text'}`}>
-        {value}
+        {/^\d+$/.test(value) ? <CountTo value={Number(value)} /> : value}
         {unit && <span className="text-base font-normal text-muted">{unit}</span>}
       </div>
       {meter && (
         <div className="relative mt-1 h-1.5 rounded-sm bg-line" role="img" aria-label={`${meter.value} of ${meter.max}; ${meter.markLabel}`}>
-          <div className="absolute inset-y-0 left-0 rounded-sm bg-sodium" style={{ width: `${Math.min(100, (meter.value / meter.max) * 100)}%` }} />
+          <div className="cr-meter absolute inset-y-0 left-0 w-full origin-left rounded-sm bg-sodium" style={{ transform: `scaleX(${Math.min(1, meter.value / meter.max)})` }} />
           <div className="absolute -top-1 h-3.5 w-px bg-text" style={{ left: `${(meter.mark / meter.max) * 100}%` }} title={meter.markLabel} />
         </div>
       )}

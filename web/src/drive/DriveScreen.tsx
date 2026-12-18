@@ -1,10 +1,11 @@
 // The phone in the test driver's car: one big number (the speed to slow to), how far the danger
 // is, and the spoken warning. Amber when a zone is ahead, red inside it, green when clear.
-import { animate } from 'motion'
+import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { control, controlBase } from '../realtime/control'
 import type { ConnectionStatus } from '../realtime/events'
 import { subscribeFeed, type DriverMsg } from '../realtime/feed'
+import { CountTo } from '../ui/CountTo'
 import { SiteNav } from '../ui/SiteNav'
 import { buzz, speak, unlockAudio } from './voice'
 
@@ -17,30 +18,6 @@ const T = {
 export function distanceLabel(m: number | undefined): string {
   if (m === undefined) return ''
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 50) * 50} m`
-}
-
-/** The advised speed counts to each new value instead of jumping. */
-function CountTo({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const last = useRef(value)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce || last.current === value) {
-      el.textContent = String(value)
-      last.current = value
-      return
-    }
-    const c = animate(last.current, value, {
-      duration: 0.4,
-      ease: [0.65, 0, 0.35, 1],
-      onUpdate: (v) => (el.textContent = String(Math.round(v))),
-    })
-    last.current = value
-    return () => c.stop()
-  }, [value])
-  return <span ref={ref}>{value}</span>
 }
 
 export function DriveScreen() {
@@ -130,7 +107,13 @@ export function DriveScreen() {
             </button>
           </div>
         ) : warn ? (
-          <>
+          <motion.div
+            key={inside ? 'inside' : 'ahead'}
+            className="flex flex-col items-center gap-4"
+            initial={{ opacity: 0, y: -24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          >
             <div className="num text-xl font-medium">{inside ? t.inZone : `${distanceLabel(msg?.distance_m)} ${t.ahead}`}</div>
             <div className="font-display text-xl font-extrabold">{t.slow}</div>
             <div className="num text-[160px] font-semibold leading-none tracking-[-0.04em] sm:text-[200px]">
@@ -145,7 +128,7 @@ export function DriveScreen() {
               </div>
             )}
             <p className="max-w-md text-xl">{msg?.text}</p>
-          </>
+          </motion.div>
         ) : (
           <>
             <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">

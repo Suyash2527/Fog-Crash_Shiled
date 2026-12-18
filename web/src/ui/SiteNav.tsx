@@ -12,7 +12,7 @@ export function SiteNav({ className = '' }: { className?: string }) {
   return (
     <nav aria-label="Pages" className={`site-nav ${className}`}>
       {LINKS.map((l) => (
-        <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `site-nav__link${isActive ? ' is-current' : ''}`}>
+        <NavLink key={l.to} to={l.to} end={l.end} viewTransition className={({ isActive }) => `site-nav__link${isActive ? ' is-current' : ''}`}>
           {l.label}
         </NavLink>
       ))}

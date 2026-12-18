@@ -26,8 +26,8 @@ export class ZonesLayer {
   constructor(map: MlMap, beforeId?: string) {
     this.map = map
     map.addSource(SOURCE, { type: 'geojson', data: zonesCollection(this.zones) })
-    map.addLayer({ id: 'fcs-zones-fill', type: 'fill', source: SOURCE, paint: { 'fill-color': '#FF4A3D', 'fill-opacity': 0.25 } }, beforeId)
-    map.addLayer({ id: 'fcs-zones-edge', type: 'line', source: SOURCE, paint: { 'line-color': '#FF4A3D', 'line-width': 1.5, 'line-opacity': 0.9 } }, beforeId)
+    map.addLayer({ id: 'fcs-zones-fill', type: 'fill', source: SOURCE, paint: { 'fill-color': '#FF3B30', 'fill-opacity': 0.25 } }, beforeId)
+    map.addLayer({ id: 'fcs-zones-edge', type: 'line', source: SOURCE, paint: { 'line-color': '#FF3B30', 'line-width': 1.5, 'line-opacity': 0.9 } }, beforeId)
   }
 
   apply(msg: ZoneMsg) {
