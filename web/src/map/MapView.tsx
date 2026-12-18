@@ -94,6 +94,7 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
         const data = await (await fetch('/road.geojson')).json()
         if (disposed) return
         const road = RoadLine.fromGeoJSON(data)
+        map.jumpTo({ center: road.pointAt(128) }) // open on the fog stretch of the real road
         map.addSource('fcs-road', { type: 'geojson', data })
         map.addLayer({
           id: 'fcs-road-casing', type: 'line', source: 'fcs-road',

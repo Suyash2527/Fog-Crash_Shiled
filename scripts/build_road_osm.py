@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "backend" / "data" / "osm_yamuna_raw.json"
 OUT = ROOT / "backend" / "data" / "yamuna_expressway.geojson"
 NOIDA = (77.52, 28.46)  # lon, lat near the Greater Noida (Pari Chowk) end
-AGRA = (78.03, 27.19)
+AGRA = (78.10, 27.22)  # Kuberpur, where the expressway meets the Agra Inner Ring Road
 
 
 def hav_km(a, b):
@@ -30,6 +30,10 @@ def hav_km(a, b):
 def heading(a, b):
     k = math.cos(math.radians((a[1] + b[1]) / 2))
     return math.atan2(b[1] - a[1], (b[0] - a[0]) * k)
+
+
+def key(p):
+    return (round(p[0], 7), round(p[1], 7))
 
 
 def simplify(pts, tol_km):
@@ -65,11 +69,11 @@ def main() -> int:
             continue
         g = [(p["lon"], p["lat"]) for p in e["geometry"]]
         if e["tags"].get("oneway") == "-1":
-            g, nodes = g[::-1], e["nodes"][::-1]
-        else:
-            nodes = e["nodes"]
+            g = g[::-1]
+        # Ways share their end node, so an end's rounded coordinates identify it.
+        nodes = [key(g[0]), key(g[-1])]
         ways.append({"id": e["id"], "nodes": nodes, "g": g})
-    starts: dict[int, list[dict]] = {}
+    starts: dict[tuple, list[dict]] = {}
     for w in ways:
         starts.setdefault(w["nodes"][0], []).append(w)
 
@@ -93,7 +97,7 @@ def main() -> int:
     if hav_km(line[-1], AGRA) > 8 or hav_km(line[0], NOIDA) > 8:
         print("chain did not reach both ends; not writing", file=sys.stderr)
         return 1
-    pts = simplify(line, 0.004)  # 4 m tolerance keeps every curve
+    pts = simplify(line, 0.0015)  # 1.5 m tolerance keeps every curve
     pts = [[round(x, 6), round(y, 6)] for x, y in pts]
     km = sum(hav_km(a, b) for a, b in zip(pts, pts[1:]))
     OUT.write_text(json.dumps({"type": "FeatureCollection", "features": [{
