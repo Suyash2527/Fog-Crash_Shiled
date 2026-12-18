@@ -87,7 +87,10 @@ def handler(event, context=None):
     now = time.time()
     msg, new_state, advised = decide(events, d, speeds, state, now)
     if msg["type"] == "advisory" and msg["speak"]:
-        msg["audio_url"] = audio_url(msg["text"], msg["lang"], c["polly"], c["s3"], os.environ["AUDIO_BUCKET"])
+        try:
+            msg["audio_url"] = audio_url(msg["text"], msg["lang"], c["polly"], c["s3"], os.environ["AUDIO_BUCKET"])
+        except Exception as e:  # noqa: BLE001 - no audio is fine: the phone speaks msg["text"] itself
+            log.warning("no Polly audio: %s", e)
 
     table.put_item(Item=json.loads(json.dumps({"pk": "DRIVER", "sk": "STATE", **new_state.to_item(), "last_run_ts": d.ts}), parse_float=Decimal))
     if advised is None:

@@ -127,7 +127,7 @@ export function ControlRoom() {
           <span className="ml-auto flex items-center gap-2 text-sm" aria-live="polite">
             <span className={`inline-block h-2.5 w-2.5 rounded-full ${live ? 'cr-live bg-clear' : status === 'retrying' ? 'bg-sodium' : 'bg-muted'}`} aria-hidden="true" />
             <span className={live ? 'text-text' : 'text-muted'}>{live ? 'Live' : status === 'retrying' ? 'Reconnecting' : 'Waiting for feed'}</span>
-            <span className="hidden text-muted sm:inline">· {SOURCE_LABEL[source]}</span>
+            <span className="hidden text-muted sm:inline">· {scn?.backend === 'local-aws' ? 'Local AWS emulator' : SOURCE_LABEL[source]}</span>
           </span>
           <span className="num text-xl" title="Scenario clock" aria-label={`Scenario clock ${scn ? clock(scn.elapsed_s) : 'not started'}`}>
             {scn ? clock(scn.elapsed_s) : '--:--'}

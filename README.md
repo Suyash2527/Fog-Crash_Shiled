@@ -97,6 +97,29 @@ Open http://localhost:5173 (control room, press **Start**) and http://localhost:
 
 Without a maps key the map draws on a plain dark canvas; after `deploy.sh` it uses Amazon Location's dark Monochrome style.
 
+### The real Lambdas on a local AWS emulator (no AWS account, no Docker)
+
+The simulator above runs the pipeline in one process. To exercise the **actual Lambda code and AWS calls** instead, run them against [Moto](https://github.com/getmoto/moto), a free, open-source (Apache-2.0) AWS emulator. (LocalStack's free Community image was retired in March 2026 and now needs an account token, so it is not used.)
+
+On Windows double-click `scripts\windows-local-aws.cmd` (or `powershell -ExecutionPolicy Bypass -File scripts\windows-setup.ps1 -LocalAws`). By hand:
+
+```bash
+pip install -r backend/requirements-local-aws.txt
+moto_server -H 127.0.0.1 -p 4566          # window 1: the emulator
+cd backend && python -m localaws.stack    # window 2: creates the resources and runs the Lambdas
+cd web && npm run dev                     # window 3: same VITE_LOCAL_FEED=http://localhost:8787/events
+```
+
+| AWS piece (infra/template.yaml) | Locally |
+|---|---|
+| DynamoDB `fcs-state`, Kinesis `fcs-cars` + `fcs-hazards`, S3 audio bucket, Polly, AppSync Events API + `fcs` namespace | Moto on port 4566 (created by `localaws.stack` on start) |
+| Lambda event source mappings (batching, detector 10 s tumbling window, driver `car_id` filter), async invoke of the simulator | `backend/localaws/stack.py` polls the streams and calls the real handlers in `functions/` |
+| AppSync Events publish + browser subscription | `fcs.appsync.publish` posts (SigV4-signed as on AWS) to `EVENTS_HTTP_URL=http://127.0.0.1:8787/event`; browsers get it as Server-Sent Events on `/events` |
+| Control Lambda Function URL | `POST /start /pause /resume /reset /fog /lang` on port 8787, invoked as a Function URL event with the demo token |
+| Amazon Location geofences + `ForecastGeofenceEvents` | `fcs.local_location.LocalGeofences` (no open-source emulator has Location yet) |
+
+Polly audio from the emulator is not real speech, so the driver screen falls back to the browser's own voice; the speed control is fixed at 1x because the simulator Lambda runs in real time.
+
 Other handy commands (from `backend/`):
 
 ```bash
@@ -127,6 +150,7 @@ Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. We deploy
 ```
 backend/fcs/          shared pure-Python package (config, road maths, models, simulator, AppSync publish)
 backend/functions/    thin Lambdas: simulator, fanout, detector, hazard, driver, control (+ a local SSE server)
+backend/localaws/     runs those Lambdas against the Moto AWS emulator (event wiring, AppSync Events and Location stand-ins)
 backend/tests/        pytest
 infra/                SAM template and config
 scripts/              build_road, deploy, deploy_web, status
