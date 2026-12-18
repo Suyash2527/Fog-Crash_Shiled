@@ -20,7 +20,7 @@ export function fogDensity(visibility_m: number): number {
 }
 
 function noiseTile(size: number, cells: number, seed: number): HTMLCanvasElement {
-  // Random cells, tiled 3x3 and smoothed when scaled up, cropped to the centre: seamless when repeated.
+  // Random cells, tiled 3x3 and smoothed when scaled up, cropped to the centre, so it repeats without a visible edge.
   let s = seed
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647)
   const small = document.createElement('canvas')

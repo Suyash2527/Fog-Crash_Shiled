@@ -146,3 +146,7 @@ docs/RESEARCH.md      crash data, thresholds and their sources
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Photo credits
+
+The `/story` page hotlinks photographs from [Unsplash](https://unsplash.com/?utm_source=fog_crash_shield&utm_medium=referral), as the Unsplash API guidelines ask, and credits each one on the page: Sergei Gussev (foggy highway, hero), paws and prints (truck headlights at night) and Daniil Onischenko (street lights in fog). The 3D car, truck, road and gantry are our own Blender models (`scripts/blender/`).

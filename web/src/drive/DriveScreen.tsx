@@ -1,5 +1,6 @@
 // The phone in the test driver's car: one big number (the speed to slow to), how far the danger
 // is, and the spoken warning. Amber when a zone is ahead, red inside it, green when clear.
+import { animate } from 'motion'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { control, controlBase } from '../realtime/control'
@@ -15,6 +16,30 @@ const T = {
 export function distanceLabel(m: number | undefined): string {
   if (m === undefined) return ''
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 50) * 50} m`
+}
+
+/** The advised speed counts to each new value instead of jumping. */
+function CountTo({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const last = useRef(value)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce || last.current === value) {
+      el.textContent = String(value)
+      last.current = value
+      return
+    }
+    const c = animate(last.current, value, {
+      duration: 0.4,
+      ease: [0.65, 0, 0.35, 1],
+      onUpdate: (v) => (el.textContent = String(Math.round(v))),
+    })
+    last.current = value
+    return () => c.stop()
+  }, [value])
+  return <span ref={ref}>{value}</span>
 }
 
 export function DriveScreen() {
@@ -68,13 +93,14 @@ export function DriveScreen() {
   const fg = warn ? 'text-ink' : 'text-text'
 
   return (
-    <div className={`flex h-full w-full flex-col ${bg} ${fg} transition-colors duration-300`}>
-      <header className="flex items-center gap-3 px-4 py-3 text-sm">
-        <Link to="/" className="opacity-70 hover:opacity-100">← Control room</Link>
-        <div className="ml-auto flex overflow-hidden rounded border border-current text-xs">
+    <div className={`flex h-full w-full flex-col ${bg} ${fg} transition-colors duration-300`} style={{ transitionTimingFunction: 'cubic-bezier(0.65,0,0.35,1)' }}>
+      <header className={`flex items-center gap-4 border-b px-4 py-3 text-sm ${warn ? 'border-ink/20' : 'border-line'}`}>
+        <Link to="/" className="opacity-70 transition-opacity hover:opacity-100">← Control room</Link>
+        <span className="font-display hidden font-extrabold sm:inline">Fog Crash Shield</span>
+        <div className="ml-auto flex overflow-hidden rounded-sm border border-current text-sm">
           {(['en', 'hi'] as const).map((l) => (
             <button key={l} type="button" onClick={() => switchLang(l)} className={`px-3 py-1 ${lang === l ? 'bg-current' : ''}`}>
-              <span className={lang === l ? (warn ? 'text-sodium' : 'text-ink') : ''} style={lang === l && inside ? { color: '#FF4A3D' } : undefined}>
+              <span className={lang === l ? (warn ? 'text-sodium' : 'text-ink') : ''} style={lang === l && inside ? { color: 'var(--hazard)' } : undefined}>
                 {l === 'en' ? 'EN' : 'हिं'}
               </span>
             </button>
@@ -84,26 +110,35 @@ export function DriveScreen() {
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center" aria-live="assertive">
         {!started ? (
-          <button type="button" onClick={begin} className="rounded-full bg-sodium px-10 py-5 text-xl font-semibold text-ink">
-            {t.start}
-          </button>
+          <div className="flex w-full max-w-sm flex-col items-start gap-6 text-left">
+            <p className="num text-sm text-muted">Yamuna Expressway · driver screen</p>
+            <h1 className="text-[40px]">Keep this screen on. It will speak when the road ahead stops.</h1>
+            <button type="button" onClick={begin} className="w-full rounded-sm bg-sodium px-6 py-4 text-left font-display text-xl font-extrabold text-ink transition-[filter] hover:brightness-110">
+              {t.start} →
+            </button>
+          </div>
         ) : warn ? (
           <>
-            <div className="text-lg font-medium uppercase tracking-[0.12em]">{inside ? t.inZone : `${distanceLabel(msg?.distance_m)} ${t.ahead}`}</div>
-            <div className="text-base">{t.slow}</div>
-            <div className="num text-[34vw] font-semibold leading-none sm:text-[180px]">{msg?.advised_kmh}</div>
-            <div className="text-base">{t.kmh}</div>
-            <p className="max-w-md text-lg">{msg?.text}</p>
+            <div className="num text-xl font-medium">{inside ? t.inZone : `${distanceLabel(msg?.distance_m)} ${t.ahead}`}</div>
+            <div className="font-display text-xl font-extrabold">{t.slow}</div>
+            <div className="num text-[160px] font-semibold leading-none tracking-[-0.04em] sm:text-[200px]">
+              <CountTo value={msg?.advised_kmh ?? 0} />
+            </div>
+            <div className="num text-xl">{t.kmh}</div>
+            <p className="max-w-md text-xl">{msg?.text}</p>
           </>
         ) : (
           <>
-            <div className="h-24 w-24 rounded-full border-4 border-clear" />
-            <div className="text-2xl text-clear">{t.clear}</div>
+            <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="44" fill="none" stroke="var(--clear)" strokeWidth="2" />
+              <path d="M30 50 L43 62 L67 36" fill="none" stroke="var(--clear)" strokeWidth="2" />
+            </svg>
+            <div className="font-display text-[28px] font-extrabold text-clear">{t.clear}</div>
           </>
         )}
       </main>
 
-      <footer className="num flex justify-between px-5 py-4 text-sm opacity-80">
+      <footer className={`num flex justify-between border-t px-4 py-4 text-sm ${warn ? 'border-ink/20' : 'border-line'}`}>
         <span>{t.you}: {speed === null ? '–' : `${speed.toFixed(0)} ${t.kmh}`}</span>
         <span>{t.vis}: {msg ? `${msg.visibility_m} m` : '–'}</span>
       </footer>

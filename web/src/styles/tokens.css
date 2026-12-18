@@ -1,30 +1,60 @@
-/* Fog Crash Shield design tokens: "Night expressway control room". See docs/PLAN.md, Phase 4. */
+/* Fog Crash Shield design tokens: "Control room, 2 AM, km 127". See docs/PLAN.md, Phase 4.
+   Colour in OKLCH (hex in comments), one type scale, one spacing scale, one radius system. */
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #090c10;
-  --color-asphalt: #11151b;
-  --color-line: #1e252e;
-  --color-text: #e6ebf0;
-  --color-muted: #7d8895;
-  --color-sodium: #f2a33a;
-  --color-hazard: #ff4a3d;
-  --color-clear: #39d39b;
-  --color-fog: rgba(200, 210, 220, 0.1);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-ink: oklch(15.3% 0.010 255.4);     /* #090C10 page */
+  --color-asphalt: oklch(19.4% 0.014 258.4); /* #11151B surfaces */
+  --color-line: oklch(26.2% 0.020 254.8);    /* #1E252E hairlines */
+  --color-text: oklch(93.8% 0.009 247.9);    /* #E6EBF0 */
+  --color-muted: oklch(62.2% 0.023 252.6);   /* #7D8895 */
+  --color-sodium: oklch(77.6% 0.148 69.4);   /* #F2A33A accent, <= 10% of a page */
+  --color-hazard: oklch(66.8% 0.219 28.6);   /* #FF4A3D danger zones and the stop only */
+  --color-clear: oklch(77.4% 0.150 163.7);   /* #39D39B free-flowing traffic only */
+  --color-fog: oklch(85% 0.012 250 / 0.10);
+
+  --font-display: "Overpass", "IBM Plex Sans Devanagari", sans-serif;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Devanagari", monospace;
+
+  /* type scale: 14 16 20 28 40 64 96 (no other sizes) */
+  --text-xs: 14px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+  --text-3xl: 64px;
+  --text-4xl: 96px;
+
+  /* radius: 0 to 4 px, editorial */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);    /* entrances */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* moves */
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);     /* exits */
 }
 
 :root {
-  --ink: #090c10;
-  --asphalt: #11151b;
-  --line: #1e252e;
-  --text: #e6ebf0;
-  --muted: #7d8895;
-  --sodium: #f2a33a;
-  --hazard: #ff4a3d;
-  --clear: #39d39b;
-  --fog: rgba(200, 210, 220, 0.1);
+  --ink: oklch(15.3% 0.010 255.4);
+  --asphalt: oklch(19.4% 0.014 258.4);
+  --line: oklch(26.2% 0.020 254.8);
+  --text: oklch(93.8% 0.009 247.9);
+  --muted: oklch(62.2% 0.023 252.6);
+  --sodium: oklch(77.6% 0.148 69.4);
+  --hazard: oklch(66.8% 0.219 28.6);
+  --clear: oklch(77.4% 0.150 163.7);
+  --fog: oklch(85% 0.012 250 / 0.10);
+  /* spacing scale: 4 8 12 16 24 32 48 64 96 128 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
   color-scheme: dark;
 }
 
@@ -36,16 +66,43 @@ body,
   background: var(--ink);
   color: var(--text);
   font-family: var(--font-sans);
+  font-size: 16px;
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* 3% film grain over every screen, so flat blacks read as night air rather than a blank screen */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.03;
+  background: url("/grain.png") repeat;
+  background-size: 128px 128px;
+}
+
+:focus-visible {
+  outline: 1px solid var(--sodium);
+  outline-offset: 2px;
 }
 
 .num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(9, 12, 16, 0.7) !important;
+  background: oklch(15.3% 0.010 255.4 / 0.7) !important;
   color: var(--muted);
 }
 .maplibregl-ctrl-attrib a {
@@ -66,10 +123,10 @@ body,
 }
 
 .vignette {
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(9, 12, 16, 0.65) 100%);
+  background: radial-gradient(ellipse at center, transparent 55%, oklch(15.3% 0.010 255.4 / 0.65) 100%);
 }
 .km-label {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted);
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -87,12 +144,12 @@ body,
   white-space: nowrap;
 }
 .fog-label span:first-child {
-  font-size: 11px;
+  font-size: 14px;
   letter-spacing: 0.3em;
-  color: rgba(200, 210, 220, 0.75);
+  color: oklch(85% 0.012 250 / 0.75);
 }
 .fog-label span:last-child {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -108,6 +165,13 @@ body,
   width: 100%;
   height: 100%;
   pointer-events: none;
-  filter: blur(6px);
   mix-blend-mode: screen;
 }
+
+/* ---------- control room ---------- */
+/* a dark falloff at the edges of the map, like a screen in a dim room; no hue, ink only */
+.cr-vignette { background: radial-gradient(120% 90% at 40% 55%, transparent 55%, oklch(15.3% 0.010 255.4 / 0.65) 100%); }
+.cr-glance__cell + .cr-glance__cell { border-left-width: 1px; }
+.cr-live { animation: cr-live 2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes cr-live { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cr-live { animation: none; } }
