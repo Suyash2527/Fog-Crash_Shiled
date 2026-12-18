@@ -45,7 +45,8 @@ export function ControlRoom() {
   // Display only: the last two minutes of mean speed towards Noida, for the trend line.
   const [trend, setTrend] = useState<number[]>([])
 
-  const addLog = (item: FeedItem) => setLog((l) => [item, ...l].slice(0, 30))
+  // A reconnecting feed can replay an event; keep each id once.
+  const addLog = (item: FeedItem) => setLog((l) => (l.some((x) => x.id === item.id) ? l : [item, ...l].slice(0, 30)))
 
   const onCars = useCallback((data: unknown) => {
     if (!isCarsEvent(data)) return

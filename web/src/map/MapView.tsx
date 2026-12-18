@@ -78,12 +78,15 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
     let disposed = false
     let mapRef: maplibregl.Map | undefined
 
-    void baseStyle().then((style) => {
+    // Load the basemap style and our road together, so the camera opens on the real road.
+    const roadData = fetch('/road.geojson').then((r) => r.json())
+    void Promise.all([baseStyle(), roadData]).then(([style, data]) => {
       if (disposed || !ref.current) return
+      const road0 = RoadLine.fromGeoJSON(data)
       const map = (mapRef = new maplibregl.Map({
         container: ref.current,
         style,
-        center: [77.95, 27.35],
+        center: road0.pointAt(128),
         zoom: 11.6,
         attributionControl: { compact: true },
         fadeDuration: 0,
@@ -91,10 +94,9 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
 
       map.on('load', async () => {
-        const data = await (await fetch('/road.geojson')).json()
         if (disposed) return
-        const road = RoadLine.fromGeoJSON(data)
-        map.jumpTo({ center: road.pointAt(128) }) // open on the fog stretch of the real road
+        const road = road0
+        map.resize()
         map.addSource('fcs-road', { type: 'geojson', data })
         map.addLayer({
           id: 'fcs-road-casing', type: 'line', source: 'fcs-road',
