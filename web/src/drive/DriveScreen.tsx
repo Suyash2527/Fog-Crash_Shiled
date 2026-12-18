@@ -2,15 +2,16 @@
 // is, and the spoken warning. Amber when a zone is ahead, red inside it, green when clear.
 import { animate } from 'motion'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { control, controlBase } from '../realtime/control'
+import type { ConnectionStatus } from '../realtime/events'
 import { subscribeFeed, type DriverMsg } from '../realtime/feed'
+import { SiteNav } from '../ui/SiteNav'
 import { buzz, speak, unlockAudio } from './voice'
 
 type Lang = 'en' | 'hi'
 const T = {
-  en: { start: 'Start drive', clear: 'Road ahead is clear', slow: 'Slow to', ahead: 'ahead', inZone: 'In danger zone', now: 'Now', kmh: 'km/h', vis: 'Visibility', you: 'Your speed' },
-  hi: { start: 'ड्राइव शुरू करें', clear: 'आगे सड़क साफ़ है', slow: 'रफ़्तार करें', ahead: 'आगे', inZone: 'ख़तरे के क्षेत्र में', now: 'अभी', kmh: 'किमी/घं', vis: 'दृश्यता', you: 'आपकी रफ़्तार' },
+  en: { start: 'Start drive', clear: 'Road ahead is clear', slow: 'Slow to', ahead: 'ahead', inZone: 'In danger zone', now: 'Now', kmh: 'km/h', vis: 'Visibility', you: 'Your speed', live: 'Live', offline: 'Not connected' },
+  hi: { start: 'ड्राइव शुरू करें', clear: 'आगे सड़क साफ़ है', slow: 'रफ़्तार करें', ahead: 'आगे', inZone: 'ख़तरे के क्षेत्र में', now: 'अभी', kmh: 'किमी/घं', vis: 'दृश्यता', you: 'आपकी रफ़्तार', live: 'जुड़ा है', offline: 'जुड़ा नहीं' },
 }
 
 export function distanceLabel(m: number | undefined): string {
@@ -47,6 +48,7 @@ export function DriveScreen() {
   const [msg, setMsg] = useState<DriverMsg | null>(null)
   const [speed, setSpeed] = useState<number | null>(null)
   const [lang, setLang] = useState<Lang>('en')
+  const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const startedRef = useRef(false)
 
   useEffect(
@@ -66,6 +68,7 @@ export function DriveScreen() {
         },
         state: (s) => s.lang && setLang(s.lang),
         reset: () => setMsg(null),
+        status: setStatus,
       }),
     [],
   )
@@ -87,19 +90,28 @@ export function DriveScreen() {
   }
 
   const t = T[lang]
-  const warn = msg?.type === 'advisory'
+  // Colour only once the drive has started, so the start screen always reads the same.
+  const warn = started && msg?.type === 'advisory'
   const inside = warn && msg?.inside
   const bg = inside ? 'bg-hazard' : warn ? 'bg-sodium' : 'bg-ink'
   const fg = warn ? 'text-ink' : 'text-text'
 
   return (
     <div className={`flex h-full w-full flex-col ${bg} ${fg} transition-colors duration-300`} style={{ transitionTimingFunction: 'cubic-bezier(0.65,0,0.35,1)' }}>
-      <header className={`flex items-center gap-4 border-b px-4 py-3 text-sm ${warn ? 'border-ink/20' : 'border-line'}`}>
-        <Link to="/" className="opacity-70 transition-opacity hover:opacity-100">← Control room</Link>
-        <span className="font-display hidden font-extrabold sm:inline">Fog Crash Shield</span>
-        <div className="ml-auto flex overflow-hidden rounded-sm border border-current text-sm">
+      <header className={`flex items-center gap-3 border-b px-3 py-3 text-sm sm:gap-4 sm:px-4 ${warn ? 'border-ink/20' : 'border-line'}`}>
+        {started ? (
+          <span className="font-display font-extrabold">Fog Crash Shield</span>
+        ) : (
+          <SiteNav className="-ml-2.5" />
+        )}
+        {/* the driver must be able to trust the screen: say whether warnings can reach it */}
+        <span className="num ml-auto flex items-center gap-2" aria-live="polite">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${status === 'live' ? (warn ? 'bg-ink' : 'bg-clear') : 'bg-muted'}`} aria-hidden="true" />
+          <span className={status === 'live' ? 'sr-only sm:not-sr-only' : ''}>{status === 'live' ? t.live : t.offline}</span>
+        </span>
+        <div className="flex overflow-hidden rounded-sm border border-current text-sm">
           {(['en', 'hi'] as const).map((l) => (
-            <button key={l} type="button" onClick={() => switchLang(l)} className={`px-3 py-1 ${lang === l ? 'bg-current' : ''}`}>
+            <button key={l} type="button" onClick={() => switchLang(l)} aria-pressed={lang === l} className={`min-h-10 min-w-11 px-3 py-1 ${lang === l ? 'bg-current' : ''}`}>
               <span className={lang === l ? (warn ? 'text-sodium' : 'text-ink') : ''} style={lang === l && inside ? { color: 'var(--hazard)' } : undefined}>
                 {l === 'en' ? 'EN' : 'हिं'}
               </span>
@@ -125,6 +137,13 @@ export function DriveScreen() {
               <CountTo value={msg?.advised_kmh ?? 0} />
             </div>
             <div className="num text-xl">{t.kmh}</div>
+            {speed !== null && (
+              <div className="num mt-2 flex items-baseline gap-3 border-y border-current/30 px-4 py-2 text-xl">
+                <span className="opacity-70">{t.you}</span>
+                <span className="text-[40px] font-semibold leading-none">{speed.toFixed(0)}</span>
+                <span className="opacity-70">{t.kmh}</span>
+              </div>
+            )}
             <p className="max-w-md text-xl">{msg?.text}</p>
           </>
         ) : (
@@ -139,7 +158,7 @@ export function DriveScreen() {
       </main>
 
       <footer className={`num flex justify-between border-t px-4 py-4 text-sm ${warn ? 'border-ink/20' : 'border-line'}`}>
-        <span>{t.you}: {speed === null ? '–' : `${speed.toFixed(0)} ${t.kmh}`}</span>
+        <span>{warn ? '' : `${t.you}: ${speed === null ? '–' : `${speed.toFixed(0)} ${t.kmh}`}`}</span>
         <span>{t.vis}: {msg ? `${msg.visibility_m} m` : '–'}</span>
       </footer>
     </div>

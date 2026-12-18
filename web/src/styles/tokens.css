@@ -169,9 +169,73 @@ body::after {
 }
 
 /* ---------- control room ---------- */
-/* a dark falloff at the edges of the map, like a screen in a dim room; no hue, ink only */
-.cr-vignette { background: radial-gradient(120% 90% at 40% 55%, transparent 55%, oklch(15.3% 0.010 255.4 / 0.65) 100%); }
-.cr-glance__cell + .cr-glance__cell { border-left-width: 1px; }
-.cr-live { animation: cr-live 2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+/* Fixed zones that never overlap: header, status band, map + alert rail, demo/pipeline bar.
+   Phones and tablets stack them alert-first and the page scrolls. */
+.cr-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-areas: "head" "kpis" "map" "rail" "foot";
+}
+.cr-head { grid-area: head; background: var(--ink); }
+.cr-kpis { grid-area: kpis; background: var(--asphalt); }
+.cr-map { grid-area: map; }
+.cr-rail { grid-area: rail; background: var(--asphalt); }
+.cr-foot { grid-area: foot; background: var(--ink); }
+@media (min-width: 1024px) {
+  .cr-grid {
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "head head" "kpis kpis" "map rail" "foot foot";
+  }
+}
+@media (min-width: 1440px) { .cr-grid { grid-template-columns: minmax(0, 1fr) 460px; } }
+
+.cr-kpi + .cr-kpi { border-left-width: 1px; }
+@media (max-width: 1023.98px) {
+  .cr-kpi:nth-child(3) { border-left-width: 0; }
+  .cr-kpi:nth-child(n + 3) { border-top-width: 1px; }
+}
+
+.cr-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 16px;
+  color: var(--text);
+  background: transparent;
+  transition: border-color 160ms var(--ease-move), background-color 160ms var(--ease-move);
+}
+.cr-btn:hover { border-color: var(--muted); }
+.cr-btn--primary { background: var(--sodium); border-color: var(--sodium); color: var(--ink); font-weight: 600; }
+.cr-btn--primary:hover { filter: brightness(1.08); }
+
+/* the newest, worst alert gets a hazard edge and one slow pulse (under 2 Hz, per control-room guidance) */
+.cr-alert--top { box-shadow: inset 3px 0 0 var(--hazard); animation: cr-pulse 1.2s var(--ease-move) 2; }
+@keyframes cr-pulse { 50% { background: color-mix(in oklch, var(--hazard) 14%, transparent); } }
+
+/* a dark falloff at the edges of the map; ink only, no hue */
+.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, oklch(15.3% 0.010 255.4 / 0.55) 100%); }
+.cr-live { animation: cr-live 2s var(--ease-move) infinite; }
 @keyframes cr-live { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .cr-live { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cr-live, .cr-alert--top { animation: none; } }
+
+/* ---------- shared page nav ---------- */
+.site-nav { display: flex; gap: var(--s1); font-size: 14px; }
+.site-nav__link {
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 2px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  transition: color 160ms var(--ease-move), border-color 160ms var(--ease-move);
+}
+.site-nav__link:hover { color: var(--text); }
+.site-nav__link.is-current { color: var(--text); border-color: var(--line); }
+/* AA-sized hit area on touch screens */
+@media (pointer: coarse) { .site-nav__link { padding: 10px 12px; } }
+@media (max-width: 420px) { .site-nav { font-size: 13px; gap: 0; } .site-nav__link { padding-inline: 8px; } }
+
+/* Phones: the Visibility tile already names the fog stretch, so the map label would only crowd the road. */
+@media (max-width: 600px) { .fog-label { display: none; } }

@@ -23,6 +23,7 @@ import {
   ZONE_FROM_KM,
   zoneDrawn,
 } from './chapters'
+import { SiteNav } from '../ui/SiteNav'
 import { Fog } from './Fog'
 import { PHOTOS, src, srcSet } from './photos'
 import { PhotoCredit } from './PhotoCredit'
@@ -207,10 +208,7 @@ export function StoryPage() {
 
       <header className="topbar">
         <Link to="/story" className="topbar__mark display">Fog Crash Shield</Link>
-        <nav className="topbar__nav">
-          <Link to="/">Control room</Link>
-          <Link to="/drive">Driver screen</Link>
-        </nav>
+        <SiteNav />
       </header>
 
       <section className="hero">
@@ -249,7 +247,10 @@ export function StoryPage() {
             Fog Crash Shield watches traffic on the Yamuna Expressway through AWS. When cars stop dead inside fog, the driver
             behind hears a warning and a safe speed, seconds before the fog would show them anything.
           </p>
-          <a className="hero__cue num" href="#run">Scroll to drive · km 110</a>
+          <div className="hero__cues">
+            <a className="hero__cue num" href="#run">Scroll to drive · km 110</a>
+            <a className="hero__skip num" href="#how">Skip the drive</a>
+          </div>
         </div>
         <PhotoCredit p={PHOTOS.highway} className="hero__credit" />
         <div className="hero__vms num" aria-label="Message sign: fog ahead, slow to 40">
@@ -324,7 +325,7 @@ export function StoryPage() {
         </div>
       </section>
 
-      <section className="sight" aria-labelledby="sight-title">
+      <section id="how" className="sight" aria-labelledby="sight-title">
         <figure className="sight__lead">
           <img src={src(PHOTOS.truck, 1600)} srcSet={srcSet(PHOTOS.truck)} sizes="(min-width: 768px) 62vw, 100vw" alt={PHOTOS.truck.alt} loading="lazy" decoding="async" />
           <figcaption>
