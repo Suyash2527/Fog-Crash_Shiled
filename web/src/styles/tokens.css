@@ -177,9 +177,9 @@ body::after {
   grid-template-areas: "head" "kpis" "map" "rail" "foot";
 }
 .cr-head { grid-area: head; background: var(--ink); }
-.cr-kpis { grid-area: kpis; background: var(--asphalt); }
+.cr-kpis { grid-area: kpis; background: var(--ink); }
 .cr-map { grid-area: map; }
-.cr-rail { grid-area: rail; background: var(--asphalt); }
+.cr-rail { grid-area: rail; background: var(--ink); }
 .cr-foot { grid-area: foot; background: var(--ink); }
 @media (min-width: 1024px) {
   .cr-grid {
@@ -191,17 +191,16 @@ body::after {
 }
 @media (min-width: 1440px) { .cr-grid { grid-template-columns: minmax(0, 1fr) 460px; } }
 
-.cr-kpi + .cr-kpi { border-left-width: 1px; }
-@media (max-width: 1023.98px) {
-  .cr-kpi:nth-child(3) { border-left-width: 0; }
-  .cr-kpi:nth-child(n + 3) { border-top-width: 1px; }
-}
+/* Calm control room (chosen 18 Dec): air instead of dividers between the four numbers. */
+.cr-kpi { padding-block: 24px; }
+@media (min-width: 1024px) { .cr-kpi { padding-block: 28px; } }
+
 
 .cr-btn {
   min-height: 40px;
   padding: 8px 16px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 999px;
   font-size: 16px;
   color: var(--text);
   background: transparent;
@@ -212,11 +211,11 @@ body::after {
 .cr-btn--primary:hover { filter: brightness(1.08); }
 
 /* the newest, worst alert gets a hazard edge and one slow pulse (under 2 Hz, per control-room guidance) */
-.cr-alert--top { box-shadow: inset 3px 0 0 var(--hazard); animation: cr-pulse 1.2s var(--ease-move) 2; }
-@keyframes cr-pulse { 50% { background: color-mix(in oklch, var(--hazard) 14%, transparent); } }
+.cr-alert--top { background: linear-gradient(90deg, color-mix(in oklch, var(--hazard) 14%, transparent), transparent 70%); animation: cr-pulse 1.6s var(--ease-move) 2; }
+@keyframes cr-pulse { 50% { background-color: color-mix(in oklch, var(--hazard) 8%, transparent); } }
 
 /* a dark falloff at the edges of the map; ink only, no hue */
-.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, oklch(15.3% 0.010 255.4 / 0.55) 100%); }
+.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(18 19 20 / 0.55) 100%); }
 .cr-live { animation: cr-live 2s var(--ease-move) infinite; }
 @keyframes cr-live { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .cr-live, .cr-alert--top { animation: none; } }

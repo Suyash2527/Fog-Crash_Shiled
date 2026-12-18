@@ -204,10 +204,10 @@ export function ControlRoom() {
                     key={z.zone_id}
                     layout="position"
                     className="cr-alert overflow-hidden border-t border-line first:border-t-0"
-                    initial={{ opacity: 0, x: 24, clipPath: 'inset(0 0 0 100%)' }}
-                    animate={{ opacity: 1, x: 0, clipPath: 'inset(0 0 0 0%)' }}
+                    initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                     exit={{ opacity: 0, height: 0, transition: { duration: 0.35, ease: [0.7, 0, 0.84, 0] } }}
-                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
                   >
                     <div className={`flex flex-col gap-2 p-4 ${i === 0 ? 'cr-alert--top' : ''}`}>
                       <div className="flex items-center gap-2 text-sm">
@@ -380,7 +380,7 @@ function Kpi(props: {
         {icon && <span className={state ? TONE[state] : ''}>{icon}</span>}
         {label}
       </div>
-      <div className={`num flex items-baseline gap-1.5 text-[40px] font-semibold leading-none lg:text-[56px] ${state ? TONE[state] : 'text-text'}`}>
+      <div className={`flex items-baseline gap-1.5 font-display text-[48px] font-extrabold leading-none tracking-[-0.03em] tabular-nums lg:text-[72px] ${state ? TONE[state] : 'text-text'}`}>
         {/^\d+$/.test(value) ? <CountTo value={Number(value)} /> : value}
         {unit && <span className="text-base font-normal text-muted">{unit}</span>}
       </div>
