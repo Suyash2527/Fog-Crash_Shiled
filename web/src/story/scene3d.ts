@@ -167,7 +167,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
 
   // The danger zone: a hazard-red strip on our carriageway, drawn back from the truck. It ignores
   // fog on purpose: the driver cannot see the stop, but the system can.
-  const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', transparent: true, opacity: 0.32, fog: false, depthWrite: false })
+  const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF3B30', transparent: true, opacity: 0.18, fog: false, depthWrite: false })
   const zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 11.5), zoneMat)
   zone.rotation.x = -Math.PI / 2
   zone.position.y = 0.03
@@ -245,7 +245,7 @@ export async function createStoryScene(canvas: HTMLCanvasElement): Promise<Story
     zoneEdge.position.set(TRUCK_KM * 1000 - len, 0.1 + up * 0.6, -7.75)
     zoneEdge.scale.x = 1 + up * 20
     zone.visible = zoneEdge.visible = drawn > 0
-    zoneMat.opacity = 0.22 + up * 0.4
+    zoneMat.opacity = 0.12 + up * 0.22
 
     if (myBrake) myBrake.emissiveIntensity = 3 + driverBraking(p) * 16
 
