@@ -17,7 +17,25 @@ export function styleUrl(key: string, region = REGION) {
   return `https://maps.geo.${region}.amazonaws.com/v2/styles/Monochrome/descriptor?key=${key}&color-scheme=Dark`
 }
 
-// Without a maps key (before the first deploy) fall back to a plain dark canvas.
+// Without a maps key (before the first deploy) use CARTO's free Dark Matter basemap, built on
+// OpenStreetMap: real towns, roads and the Yamuna, in neutral greys so our colours carry the meaning.
+// If it cannot load (offline), fall back to a plain dark canvas so the live layers still work.
+const CARTO_DARK = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+
+async function baseStyle(): Promise<string | maplibregl.StyleSpecification> {
+  if (KEY) return styleUrl(KEY)
+  try {
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), 4000)
+    const res = await fetch(CARTO_DARK, { signal: ctl.signal })
+    clearTimeout(timer)
+    if (!res.ok) throw new Error(String(res.status))
+    return (await res.json()) as maplibregl.StyleSpecification
+  } catch {
+    return FALLBACK_STYLE
+  }
+}
+
 maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
 
 const FALLBACK_STYLE: maplibregl.StyleSpecification = {
@@ -50,15 +68,6 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
 
   useEffect(() => {
     if (!ref.current) return
-    const map = new maplibregl.Map({
-      container: ref.current,
-      style: KEY ? styleUrl(KEY) : FALLBACK_STYLE,
-      center: [77.95, 27.35],
-      zoom: 11.6,
-      attributionControl: { compact: true },
-      fadeDuration: 0,
-    })
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     let cars: CarsLayer | undefined
     let fog: FogLayer | undefined
     let zones: ZonesLayer | undefined
@@ -67,85 +76,99 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
     let followTimer = 0
     const markers: maplibregl.Marker[] = []
     let disposed = false
+    let mapRef: maplibregl.Map | undefined
 
-    map.on('load', async () => {
-      const data = await (await fetch('/road.geojson')).json()
-      if (disposed) return
-      const road = RoadLine.fromGeoJSON(data)
-      map.addSource('fcs-road', { type: 'geojson', data })
-      map.addLayer({
-        id: 'fcs-road-casing', type: 'line', source: 'fcs-road',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#1A2028', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 9, 3, 13, 14, 16, 60] },
-      })
-      map.addLayer({
-        id: 'fcs-road', type: 'line', source: 'fcs-road',
-        layout: { 'line-join': 'round', 'line-cap': 'butt' },
-        paint: { 'line-color': '#323B46', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 1.5], 'line-dasharray': [6, 6] },
-      })
-      fog = new FogLayer(map, road)
+    void baseStyle().then((style) => {
+      if (disposed || !ref.current) return
+      const map = (mapRef = new maplibregl.Map({
+        container: ref.current,
+        style,
+        center: [77.95, 27.35],
+        zoom: 11.6,
+        attributionControl: { compact: true },
+        fadeDuration: 0,
+      }))
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
 
-      for (let km = 100; km <= 150; km += 5) {
-        markers.push(
-          new maplibregl.Marker({ element: el('num km-label', `km ${km}`), anchor: 'left', offset: [16, 0] })
-            .setLngLat(road.pointAt(km))
-            .addTo(map),
-        )
-      }
-      const fogLabel = el('fog-label', '')
-      const fogMarker = new maplibregl.Marker({ element: fogLabel, anchor: 'right', offset: [-28, 0] })
-        .setLngLat(road.pointAt(DEFAULT_FOG.km_to))
-        .addTo(map)
-      markers.push(fogMarker)
-      const setFog = (f: FogSpec) => {
-        fog?.set(f)
-        fogLabel.innerHTML = `<span>FOG</span><span class="num">${f.visibility_m} m visibility · km ${f.km_from}–${f.km_to}</span>`
-        fogMarker.setLngLat(road.pointAt(f.km_from + (f.km_to - f.km_from) * 0.75))
-        document.querySelectorAll<HTMLElement>('.km-label').forEach((m) => {
-          const km = Number(m.textContent?.replace('km ', ''))
-          m.classList.toggle('km-label--hot', km >= f.km_from && km <= f.km_to)
+      map.on('load', async () => {
+        const data = await (await fetch('/road.geojson')).json()
+        if (disposed) return
+        const road = RoadLine.fromGeoJSON(data)
+        map.addSource('fcs-road', { type: 'geojson', data })
+        map.addLayer({
+          id: 'fcs-road-casing', type: 'line', source: 'fcs-road',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#1A2028', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 9, 3, 13, 14, 16, 60] },
         })
-      }
-      setFog(DEFAULT_FOG)
+        map.addLayer({
+          id: 'fcs-road', type: 'line', source: 'fcs-road',
+          layout: { 'line-join': 'round', 'line-cap': 'butt' },
+          paint: { 'line-color': '#323B46', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 1.5], 'line-dasharray': [6, 6] },
+        })
+        fog = new FogLayer(map, road)
 
-      zones = new ZonesLayer(map)
-      cars = new CarsLayer(map)
-      // Stop following as soon as the user takes the camera.
-      map.on('dragstart', () => (following = null))
-      const followLoop = () => {
-        if (following) {
-          const p = cars?.positionOf(following)
-          if (p) {
-            // Glide onto the car, then stay locked on it.
-            const c = map.getCenter()
-            const z = map.getZoom()
-            map.jumpTo({ center: [c.lng + (p[0] - c.lng) * 0.35, c.lat + (p[1] - c.lat) * 0.35], zoom: z + (followZoom - z) * 0.12 })
+        for (let km = 100; km <= 150; km += 5) {
+          markers.push(
+            new maplibregl.Marker({ element: el('num km-label', `km ${km}`), anchor: 'left', offset: [16, 0] })
+              .setLngLat(road.pointAt(km))
+              .addTo(map),
+          )
+        }
+        const fogLabel = el('fog-label', '')
+        const fogMarker = new maplibregl.Marker({ element: fogLabel, anchor: 'right', offset: [-28, 0] })
+          .setLngLat(road.pointAt(DEFAULT_FOG.km_to))
+          .addTo(map)
+        markers.push(fogMarker)
+        const setFog = (f: FogSpec) => {
+          fog?.set(f)
+          fogLabel.innerHTML = `<span>FOG</span><span class="num">${f.visibility_m} m visibility · km ${f.km_from}–${f.km_to}</span>`
+          fogMarker.setLngLat(road.pointAt(f.km_from + (f.km_to - f.km_from) * 0.75))
+          document.querySelectorAll<HTMLElement>('.km-label').forEach((m) => {
+            const km = Number(m.textContent?.replace('km ', ''))
+            m.classList.toggle('km-label--hot', km >= f.km_from && km <= f.km_to)
+          })
+        }
+        setFog(DEFAULT_FOG)
+
+        zones = new ZonesLayer(map)
+        cars = new CarsLayer(map)
+        // Stop following as soon as the user takes the camera.
+        map.on('dragstart', () => (following = null))
+        const followLoop = () => {
+          if (following) {
+            const p = cars?.positionOf(following)
+            if (p) {
+              // Glide onto the car, then stay locked on it.
+              const c = map.getCenter()
+              const z = map.getZoom()
+              map.jumpTo({ center: [c.lng + (p[0] - c.lng) * 0.35, c.lat + (p[1] - c.lat) * 0.35], zoom: z + (followZoom - z) * 0.12 })
+            }
           }
+          followTimer = requestAnimationFrame(followLoop)
         }
         followTimer = requestAnimationFrame(followLoop)
-      }
-      followTimer = requestAnimationFrame(followLoop)
 
-      ready.current({
-        push: (ev) => cars?.update(ev),
-        flyToKm: (km, zoom = 14) => {
-          following = null
-          map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: true })
-        },
-        overview: () => {
-          following = null
-          map.flyTo({ center: road.pointAt(128), zoom: 11.6, duration: 900, essential: true })
-        },
-        setFog,
-        follow: (id) => {
-          following = id
-          followZoom = Math.max(map.getZoom(), 14.5)
-        },
-        clear: () => {
-          cars?.clear()
-          zones?.clear()
-        },
-        zone: (z) => zones?.apply(z),
+        ready.current({
+          push: (ev) => cars?.update(ev),
+          flyToKm: (km, zoom = 14) => {
+            following = null
+            map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: true })
+          },
+          overview: () => {
+            following = null
+            map.flyTo({ center: road.pointAt(128), zoom: 11.6, duration: 900, essential: true })
+          },
+          setFog,
+          follow: (id) => {
+            following = id
+            followZoom = Math.max(map.getZoom(), 14.5)
+          },
+          clear: () => {
+            cars?.clear()
+            zones?.clear()
+          },
+          zone: (z) => zones?.apply(z),
+        })
       })
     })
     return () => {
@@ -155,7 +178,7 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
       cars?.destroy()
       zones?.destroy()
       fog?.destroy()
-      map.remove()
+      mapRef?.remove()
     }
   }, [])
 
