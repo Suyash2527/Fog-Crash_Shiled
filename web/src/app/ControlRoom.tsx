@@ -140,7 +140,7 @@ export function ControlRoom() {
             label="Danger zones"
             value={String(zones.size)}
             state={zones.size ? 'hazard' : 'clear'}
-            note={zones.size ? `${zones.size === 1 ? 'Stopped traffic' : 'Stretches with stopped traffic'} inside fog` : 'Road clear. None open.'}
+            note={zones.size ? `Stopped traffic inside fog` : 'Road clear. None open.'}
             icon={zones.size ? <IconAlert /> : <IconCheck />}
           />
           <Kpi

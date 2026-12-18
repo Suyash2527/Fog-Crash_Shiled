@@ -158,7 +158,7 @@ export function DriveScreen() {
       </main>
 
       <footer className={`num flex justify-between border-t px-4 py-4 text-sm ${warn ? 'border-ink/20' : 'border-line'}`}>
-        <span>{t.you}: {speed === null ? '–' : `${speed.toFixed(0)} ${t.kmh}`}</span>
+        <span>{warn ? '' : `${t.you}: ${speed === null ? '–' : `${speed.toFixed(0)} ${t.kmh}`}`}</span>
         <span>{t.vis}: {msg ? `${msg.visibility_m} m` : '–'}</span>
       </footer>
     </div>

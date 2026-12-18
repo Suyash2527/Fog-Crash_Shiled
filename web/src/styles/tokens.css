@@ -224,6 +224,7 @@ body::after {
 /* ---------- shared page nav ---------- */
 .site-nav { display: flex; gap: var(--s1); font-size: 14px; }
 .site-nav__link {
+  white-space: nowrap;
   padding: 6px 10px;
   border-radius: 2px;
   color: var(--muted);
@@ -234,3 +235,7 @@ body::after {
 .site-nav__link.is-current { color: var(--text); border-color: var(--line); }
 /* AA-sized hit area on touch screens */
 @media (pointer: coarse) { .site-nav__link { padding: 10px 12px; } }
+@media (max-width: 420px) { .site-nav { font-size: 13px; gap: 0; } .site-nav__link { padding-inline: 8px; } }
+
+/* Phones: the Visibility tile already names the fog stretch, so the map label would only crowd the road. */
+@media (max-width: 600px) { .fog-label { display: none; } }
