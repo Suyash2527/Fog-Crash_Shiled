@@ -284,6 +284,7 @@ def scenario_state(hub: Hub) -> dict:
     drv = ddb.get_item(Key={"pk": "DRIVER", "sk": "STATE"}).get("Item") or {}
     status = item.get("status", "IDLE")
     return {
+        "backend": "local-aws",
         "status": "IDLE" if status == "STOPPED" else status,
         "elapsed_s": hub.elapsed_s(),
         "duration_s": config.SIM_MAX_SIM_S,
@@ -390,11 +391,15 @@ def make_handler(hub: Hub):
                 return self._json(200, scenario_state(hub))
             if path not in ("start", "pause", "resume", "reset", "fog", "lang"):
                 return self._json(404, {"error": "not found"})
-            if path in ("start", "reset"):
+            try:
+                status, out = call_control(path, "POST", body)
+            except Exception as e:  # noqa: BLE001 - surface Lambda errors like a Function URL 502
+                log.exception("control %s failed", path)
+                return self._json(502, {"error": f"{type(e).__name__}: {e}", **scenario_state(hub)})
+            if status < 300 and path in ("start", "reset"):
                 hub.clear_run()
-            if path == "reset":
+            if status < 300 and path == "reset":
                 hub.publish({"type": "reset"})
-            status, out = call_control(path, "POST", body)
             state = scenario_state(hub)
             hub.publish({"type": "state", **state})
             if status >= 300:

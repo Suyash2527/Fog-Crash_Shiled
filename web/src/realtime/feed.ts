@@ -15,6 +15,8 @@ export interface ScenarioState {
   lang?: 'en' | 'hi'
   zones_open?: number
   fog: { km_from: number; km_to: number; visibility_m: number }
+  /** 'local-aws' when the real Lambdas run on the Moto emulator (backend/localaws). */
+  backend?: 'local-aws'
 }
 export interface PipelinePing {
   type: 'pipeline'

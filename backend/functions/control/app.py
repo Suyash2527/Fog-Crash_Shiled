@@ -45,7 +45,10 @@ def set_status(ddb, status: str, condition: str | None = None) -> None:
     )
     if condition:
         kw["ConditionExpression"] = condition
-        kw["ExpressionAttributeValues"].update({":running": {"S": "RUNNING"}, ":paused": {"S": "PAUSED"}})
+        # DynamoDB rejects ExpressionAttributeValues the expressions don't use, so add only these.
+        for name, value in ((":running", "RUNNING"), (":paused", "PAUSED")):
+            if name in condition:
+                kw["ExpressionAttributeValues"][name] = {"S": value}
     ddb.update_item(**kw)
 
 

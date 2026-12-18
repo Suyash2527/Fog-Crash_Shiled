@@ -108,3 +108,23 @@ def _gf(i):
 
     now = dt.datetime(2026, 12, 17)
     return {"GeofenceId": i, "Geometry": {"Circle": {"Center": [77.9, 27.3], "Radius": 10}}, "Status": "ACTIVE", "CreateTime": now, "UpdateTime": now}
+
+
+@pytest.mark.parametrize("condition", [
+    "#s = :running",
+    "#s = :paused",
+    "attribute_not_exists(#s) OR (#s <> :running AND #s <> :paused)",
+    None,
+])
+def test_set_status_sends_only_used_values(monkeypatch, condition):
+    # DynamoDB rejects ExpressionAttributeValues that no expression uses (found running on Moto).
+    monkeypatch.setenv("STATE_TABLE", "fcs-state")
+    seen = {}
+
+    class DDB:
+        def update_item(self, **kw):
+            seen.update(kw)
+
+    app.set_status(DDB(), "PAUSED", condition)
+    used = seen["UpdateExpression"] + " " + seen.get("ConditionExpression", "")
+    assert all(k in used for k in seen["ExpressionAttributeValues"])
