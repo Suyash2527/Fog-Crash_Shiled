@@ -126,3 +126,32 @@ def test_driver_throttles_to_every_two_seconds(published, monkeypatch):
 
 def test_driver_ignores_other_cars(published, monkeypatch):
     assert driver.handler({"Records": kinesis_records([car("n-01", 127.9, 90)])}) == {"skipped": "no driver record"}
+
+
+def _zone(zid, dir_, km_lo, km_hi, km, speed=0):
+    return {"pk": "ZONE", "sk": zid, "dir": dir_, "km": km, "km_lo": km_lo, "km_hi": km_hi, "speed_kmh": speed, "visibility_m": 40}
+
+
+def test_driver_warned_inside_zone_when_location_forecast_is_empty(published, monkeypatch):
+    # Location returns nothing for a zone it has not indexed yet, or for a car already inside it.
+    table, *_ = driver_setup(monkeypatch, [])
+    table.put_item(_zone("N-253", "N", 126.6, 128.3, 126.8))
+    msg = driver.handler({"Records": kinesis_records([car("driver", 127.5, 90, kind="driver")])})
+    assert msg["type"] == "advisory" and msg["zone_id"] == "N-253" and msg["speak"]
+    assert msg["distance_m"] == 0 and msg["text"].startswith("You are in a fog crash zone")
+    assert table.items[("DRIVER", "ADVISORY")]["advised_kmh"] == msg["advised_kmh"]
+
+
+def test_driver_warned_ahead_of_zone_when_location_forecast_is_empty(published, monkeypatch):
+    table, *_ = driver_setup(monkeypatch, [])
+    table.put_item(_zone("N-253", "N", 126.6, 128.3, 126.8))
+    msg = driver.handler({"Records": kinesis_records([car("driver", 129.5, 90, kind="driver")])})
+    assert msg["type"] == "advisory" and msg["zone_id"] == "N-253" and msg["distance_m"] == 1200
+
+
+def test_driver_ignores_zone_on_other_carriageway_or_behind(published, monkeypatch):
+    table, *_ = driver_setup(monkeypatch, [])
+    table.put_item(_zone("S-250", "S", 128.0, 129.7, 129.5))
+    table.put_item(_zone("N-260", "N", 129.8, 131.5, 130.0))  # already passed: N traffic runs to lower km
+    msg = driver.handler({"Records": kinesis_records([car("driver", 127.5, 90, kind="driver")])})
+    assert msg["type"] == "clear"

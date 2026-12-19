@@ -17,6 +17,10 @@ class FakeTable:
     def delete_item(self, Key):
         self.items.pop((Key["pk"], Key["sk"]), None)
 
+    def query(self, KeyConditionExpression):
+        pk = KeyConditionExpression.get_expression()["values"][1]
+        return {"Items": [i for (p, _), i in self.items.items() if p == pk]}
+
     def batch_writer(self):
         table = self
 

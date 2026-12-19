@@ -12,6 +12,7 @@ import time
 from decimal import Decimal
 
 from fcs import appsync, config
+from fcs.advisory import forecast_along_road
 from fcs.driver_logic import DriverState, decide
 from fcs.models import CarPosition
 
@@ -59,6 +60,29 @@ def audio_url(text: str, lang: str, polly, s3, bucket: str) -> str:
     return s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=600)
 
 
+def open_zones(table) -> dict[str, dict]:
+    """Open danger zones from fcs-state (pk="ZONE"), keyed by zone id, with dir, km, km_lo, km_hi, vis."""
+    from boto3.dynamodb.conditions import Key
+
+    out = {}
+    for item in table.query(KeyConditionExpression=Key("pk").eq("ZONE")).get("Items", []):
+        try:
+            out[str(item["sk"])] = {"dir": item["dir"], "km": float(item["km"]), "km_lo": float(item["km_lo"]),
+                                    "km_hi": float(item["km_hi"]), "vis": float(item.get("visibility_m", config.CLEAR_VISIBILITY_M)),
+                                    "speed_kmh": float(item.get("speed_kmh", 0))}
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def merge_events(location_events: list[dict], road_events: list[dict]) -> list[dict]:
+    """Location ForecastGeofenceEvents often returns nothing for a zone that opened seconds ago, or for
+    a car already inside it, so the along-road forecast from our own zone records backs it up.
+    Location's event wins when both know a zone."""
+    seen = {e.get("GeofenceId") for e in location_events}
+    return list(location_events) + [e for e in road_events if e.get("GeofenceId") not in seen]
+
+
 def handler(event, context=None):
     d = latest_driver(event.get("Records", []))
     if d is None:
@@ -77,10 +101,10 @@ def handler(event, context=None):
         DistanceUnit="Kilometers",
         SpeedUnit="KilometersPerHour",
     )
-    events = resp.get("ForecastedEvents", [])
-    zone_ids = {e.get("GeofenceId") for e in events}
-    speeds = {}
-    for zid in zone_ids:
+    zones = open_zones(table)
+    events = merge_events(resp.get("ForecastedEvents", []), forecast_along_road(zones, d.km, d.speed_kmh))
+    speeds = {zid: float(z.get("speed_kmh", 0)) for zid, z in zones.items()}
+    for zid in {e.get("GeofenceId") for e in events} - set(speeds):
         item = table.get_item(Key={"pk": "ZONE", "sk": zid}).get("Item")
         if item:
             speeds[zid] = float(item.get("speed_kmh", 0))
