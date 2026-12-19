@@ -76,6 +76,9 @@ export function subscribeWithRetry(
           },
           error: () => retry(),
         })
+        // Subscribed means warnings can reach this screen, even while the road is quiet and nothing
+        // has been published yet (an idle scenario sends no messages). Data keeps confirming it.
+        if (current.sub) status('live')
       },
       () => retry(),
     )

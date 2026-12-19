@@ -79,4 +79,13 @@ describe('subscribeWithRetry', () => {
     await flush()
     expect(delays).toEqual([])
   })
+
+  it('reports live as soon as the subscription opens, before any data', async () => {
+    const statuses: string[] = []
+    const quiet: ChannelLike = { subscribe: () => ({ unsubscribe: () => {} }), close: () => {} }
+    const stop = subscribeWithRetry(async () => quiet, '/fcs/cars', () => {}, { onStatus: (s) => statuses.push(s) })
+    await flush()
+    expect(statuses).toEqual(['connecting', 'live'])
+    stop()
+  })
 })
