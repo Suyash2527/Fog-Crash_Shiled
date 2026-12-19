@@ -15,9 +15,25 @@ Parameters:
     Type: String
     Default: ""
     Description: Extra referer allowed to use the maps key, e.g. https://main.d123.amplifyapp.com/* (set by deploy_web.sh).
+  AllowedOrigin:
+    Type: String
+    Default: ""
+    Description: Web origin allowed to call the control URL, e.g. https://main.d123.amplifyapp.com (set by deploy.sh). Empty allows any origin.
+  ShardCount:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 50
+    Description: Shards per Kinesis stream. 1 shard takes 1,000 records/s (about 1,000 cars at 1 Hz); raise it to scale out.
+  ShutdownAt:
+    Type: String
+    Default: "2026-12-24T23:00:00"
+    AllowedPattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+    Description: Local time (Asia/Kolkata) when the stack deletes itself and the Amplify app to stop all spending.
 
 Conditions:
   HasExtraReferer: !Not [!Equals [!Ref MapsAllowedReferer, ""]]
+  HasAllowedOrigin: !Not [!Equals [!Ref AllowedOrigin, ""]]
 
 Globals:
   Function:
@@ -43,7 +59,7 @@ Resources:
     Properties:
       Name: fcs-cars
       StreamModeDetails: { StreamMode: PROVISIONED }
-      ShardCount: 1
+      ShardCount: !Ref ShardCount
       RetentionPeriodHours: 24
       Tags: [{ Key: project, Value: fog-crash-shield }]
 
@@ -52,7 +68,7 @@ Resources:
     Properties:
       Name: fcs-hazards
       StreamModeDetails: { StreamMode: PROVISIONED }
-      ShardCount: 1
+      ShardCount: !Ref ShardCount
       RetentionPeriodHours: 24
       Tags: [{ Key: project, Value: fog-crash-shield }]
 
@@ -82,6 +98,15 @@ Resources:
       LifecycleConfiguration:
         Rules:
           - { Id: expire-audio, Status: Enabled, ExpirationInDays: 7 }
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  # Records a Kinesis consumer still fails on after its retries land here instead of being lost.
+  FailedEventsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fcs-failed-events
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
       Tags: [{ Key: project, Value: fog-crash-shield }]
 
   # ---------- AppSync Events (WebSockets to the browser) ----------
@@ -165,6 +190,10 @@ Resources:
             MaximumBatchingWindowInSeconds: 1
             MaximumRetryAttempts: 2
             BisectBatchOnFunctionError: true
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt FailedEventsQueue.Arn
 
   # ---------- Phase 2: detection and danger zones ----------
   ZoneCollection:
@@ -198,6 +227,10 @@ Resources:
             TumblingWindowInSeconds: 10
             MaximumRetryAttempts: 2
             BisectBatchOnFunctionError: true
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt FailedEventsQueue.Arn
 
   HazardFunction:
     Type: AWS::Serverless::Function
@@ -225,6 +258,10 @@ Resources:
             BatchSize: 10
             MaximumRetryAttempts: 2
             BisectBatchOnFunctionError: true
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt FailedEventsQueue.Arn
 
   # ---------- Phase 3: driver forecast and voice ----------
   DriverFunction:
@@ -260,6 +297,10 @@ Resources:
             BatchSize: 10
             MaximumBatchingWindowInSeconds: 1
             MaximumRetryAttempts: 1
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt FailedEventsQueue.Arn
             FilterCriteria:
               Filters:
                 - Pattern: '{"data": {"car_id": ["driver"]}}'
@@ -290,9 +331,235 @@ Resources:
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
-          AllowOrigins: ["*"]
+          AllowOrigins: !If
+            - HasAllowedOrigin
+            - [!Ref AllowedOrigin, "http://localhost:5173", "http://127.0.0.1:5173"]
+            - ["*"]
           AllowMethods: [GET, POST]
           AllowHeaders: [content-type, x-demo-token]
+
+  # ---------- Scheduled shutdown (stops all spending on ShutdownAt) ----------
+  # Retained on purpose: CloudFormation deletes the stack with this role's credentials, so the
+  # role must outlive the stack. It costs nothing and only the Lambda service can assume it.
+  ShutdownRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: delete-fog-crash-shield
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [cloudformation:DeleteStack, cloudformation:DescribeStacks, cloudformation:DescribeStackResources, cloudformation:DescribeStackEvents]
+                Resource: !Ref AWS::StackId
+              - Effect: Allow
+                Action: [amplify:ListApps, amplify:GetApp, amplify:DeleteApp]
+                Resource: "*"
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:DeleteObject, s3:DeleteBucket, s3:GetBucketLocation]
+                Resource:
+                  - !Sub arn:aws:s3:::fcs-audio-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::fcs-audio-${AWS::AccountId}/*
+              - Effect: Allow
+                Action: [kinesis:DeleteStream, kinesis:DescribeStream, kinesis:DescribeStreamSummary, kinesis:ListTagsForStream]
+                Resource: !Sub arn:aws:kinesis:${AWS::Region}:${AWS::AccountId}:stream/fcs-*
+              - Effect: Allow
+                Action: [dynamodb:DeleteTable, dynamodb:DescribeTable, dynamodb:DescribeTimeToLive]
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/fcs-*
+              - Effect: Allow
+                Action:
+                  - lambda:DeleteFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:DeleteFunctionUrlConfig
+                  - lambda:GetFunctionUrlConfig
+                  - lambda:RemovePermission
+                  - lambda:GetPolicy
+                  - lambda:DeleteFunctionEventInvokeConfig
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:fcs-*
+              - Effect: Allow
+                Action: [lambda:DeleteEventSourceMapping, lambda:GetEventSourceMapping, lambda:ListEventSourceMappings]
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - appsync:DeleteApi
+                  - appsync:GetApi
+                  - appsync:DeleteChannelNamespace
+                  - appsync:GetChannelNamespace
+                  - appsync:DeleteApiKey
+                  - appsync:ListApiKeys
+                Resource: "*"
+              - Effect: Allow
+                Action: [geo:DeleteKey, geo:DescribeKey, geo:DeleteGeofenceCollection, geo:DescribeGeofenceCollection]
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:DeleteRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/${AWS::StackName}-*
+              - Effect: Allow
+                Action: [logs:DeleteLogGroup, logs:DescribeLogGroups]
+                Resource: "*"
+              - Effect: Allow
+                Action: [sqs:DeleteQueue, sqs:GetQueueAttributes, sqs:GetQueueUrl]
+                Resource: !Sub arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:fcs-*
+              - Effect: Allow
+                Action: [cloudwatch:DeleteAlarms, cloudwatch:DescribeAlarms]
+                Resource: "*"
+              - Effect: Allow
+                Action: [scheduler:DeleteSchedule, scheduler:GetSchedule]
+                Resource: "*"
+      Tags: [{ Key: project, Value: fog-crash-shield }]
+
+  ShutdownFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fcs-shutdown
+      Handler: functions/shutdown/app.handler
+      Timeout: 120
+      Role: !GetAtt ShutdownRole.Arn
+      Environment:
+        Variables:
+          STACK_NAME: !Ref AWS::StackName
+          AUDIO_BUCKET: !Ref AudioBucket
+      Events:
+        AtShutdownTime:
+          Type: ScheduleV2
+          Properties:
+            Name: fcs-shutdown
+            Description: Delete Fog Crash Shield to stop all AWS spending
+            ScheduleExpression: !Sub "at(${ShutdownAt})"
+            ScheduleExpressionTimezone: Asia/Kolkata
+            FlexibleTimeWindow: { Mode: "OFF" }
+            Input: '{"dry_run": false}'
+            RetryPolicy: { MaximumRetryAttempts: 3 }
+
+  # ---------- Alarms (visible in CloudWatch; a few cents a month) ----------
+  CarStreamLagAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: fcs-car-stream-lag
+      AlarmDescription: Consumers are more than a minute behind the car stream; raise ShardCount.
+      Namespace: AWS/Kinesis
+      MetricName: GetRecords.IteratorAgeMilliseconds
+      Dimensions: [{ Name: StreamName, Value: !Ref CarStream }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 60000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  CarStreamThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: fcs-car-stream-throttled
+      AlarmDescription: Writes to the car stream are throttled; raise ShardCount.
+      Namespace: AWS/Kinesis
+      MetricName: WriteProvisionedThroughputExceeded
+      Dimensions: [{ Name: StreamName, Value: !Ref CarStream }]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  FailedEventsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: fcs-failed-events
+      AlarmDescription: Kinesis records failed every retry and were parked in fcs-failed-events.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt FailedEventsQueue.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: fcs-lambda-errors
+      AlarmDescription: Any Fog Crash Shield Lambda threw errors in the last 5 minutes.
+      Metrics:
+        - Id: total
+          Expression: SUM([detector, driver, fanout, hazard, control])
+          ReturnData: true
+        - Id: detector
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref DetectorFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: driver
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref DriverFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: fanout
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref FanoutFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: hazard
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref HazardFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: control
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref ControlFunction }]
+            Period: 300
+            Stat: Sum
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  ShutdownLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fcs-shutdown
+      RetentionInDays: 7
+      Tags: [{ Key: project, Value: fog-crash-shield }]
 
   SimulatorLogs:
     Type: AWS::Logs::LogGroup
@@ -362,3 +629,8 @@ Outputs:
     Value: !GetAtt ControlFunctionUrl.FunctionUrl
   ZoneCollectionName:
     Value: !Ref ZoneCollection
+  ShutdownAt:
+    Description: When the stack deletes itself (Asia/Kolkata)
+    Value: !Ref ShutdownAt
+  FailedEventsQueueUrl:
+    Value: !Ref FailedEventsQueue
