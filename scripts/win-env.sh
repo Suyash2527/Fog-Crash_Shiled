@@ -18,9 +18,11 @@ for _p in "$_la/Programs/Python/Python312" "/c/Program Files/Python312" "/c/Pyth
   fi
 done
 
-# sam: Git Bash does not run .cmd files by bare name.
-if ! command -v sam >/dev/null 2>&1 && [[ -f "/c/Program Files/Amazon/AWSSAMCLI/bin/sam.cmd" ]]; then
-  printf '#!/usr/bin/env bash\nexec "/c/Program Files/Amazon/AWSSAMCLI/bin/sam.cmd" "$@"\n' > "$_bin/sam"
+# sam: Git Bash does not run .cmd files by bare name, and going through cmd.exe breaks on
+# quoted paths with spaces, so call the Python that sam.cmd itself runs.
+_sam="/c/Program Files/Amazon/AWSSAMCLI/runtime/python.exe"
+if [[ -x "$_sam" ]]; then
+  printf '#!/usr/bin/env bash\nexec "%s" -m samcli "$@"\n' "$_sam" > "$_bin/sam"
 fi
 
 # jq: winget puts it under WinGet/Packages, which is not on Git Bash's PATH until a new login.
@@ -52,4 +54,4 @@ fi
 
 chmod +x "$_bin"/* 2>/dev/null || true
 export PATH="$_bin:$PATH"
-unset _root _bin _la _p _jq
+unset _root _bin _la _p _jq _sam
