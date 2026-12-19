@@ -10,7 +10,7 @@ import { CountTo } from '../ui/CountTo'
 import { MapView, type MapApi } from '../map/MapView'
 import { isCarsEvent } from '../map/layers/cars'
 import type { ConnectionStatus } from '../realtime/events'
-import { control, controlBase, demoToken, type Verb } from '../realtime/control'
+import { control, controlBase, demoToken, mergeState, type Verb } from '../realtime/control'
 import { feedSource, subscribeFeed, type DriverMsg, type ScenarioState, type ZoneMsg } from '../realtime/feed'
 import { clock, summarise, type Stats } from '../ui/stats'
 import { SiteNav } from '../ui/SiteNav'
@@ -98,10 +98,19 @@ export function ControlRoom() {
     })
   }, [onCars])
 
+  // On AWS nothing streams the scenario clock, so count it here while the run is going.
+  const ticking = source === 'aws' && scn?.status === 'RUNNING'
+  useEffect(() => {
+    if (!ticking) return
+    const id = setInterval(() => setScn((s) => (s && s.status === 'RUNNING' ? { ...s, elapsed_s: Math.min(s.duration_s, s.elapsed_s + s.speed) } : s)), 1000)
+    return () => clearInterval(id)
+  }, [ticking])
+
   const run = async (verb: Verb, body?: object) => {
     setErr(null)
     try {
-      setScn(await control(verb, body))
+      const r = await control(verb, body)
+      setScn((prev) => mergeState(prev, r))
     } catch (e) {
       setErr((e as Error).message)
     }
@@ -489,6 +498,9 @@ function TokenField() {
       Demo token
       <input
         type="password"
+        name="fcs-demo-token"
+        autoComplete="off"
+        spellCheck={false}
         value={v}
         onChange={(e) => {
           setV(e.target.value)
