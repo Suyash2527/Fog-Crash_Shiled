@@ -11,7 +11,7 @@ import { useBlurRise } from '../ui/useBlurRise'
 import type { MapApi } from '../map/MapView'
 import { isCarsEvent, type CarsEvent } from '../map/layers/cars'
 import type { ConnectionStatus } from '../realtime/events'
-import { control, controlBase, demoToken, mergeState, type Verb } from '../realtime/control'
+import { control, controlBase, demoToken, fetchStoredState, mergeState, type Verb } from '../realtime/control'
 import { feedSource, subscribeFeed, type DriverMsg, type ScenarioState, type ZoneMsg } from '../realtime/feed'
 import { clock, summarise, type Stats } from '../ui/stats'
 import { SiteNav } from '../ui/SiteNav'
@@ -63,6 +63,20 @@ export function ControlRoom() {
     setTrend((t) => [...t, st.north.mean].slice(-120))
   }, [])
 
+  // On AWS the feed sends no scenario state, so read the stored fog once (presenters have the token).
+  useEffect(() => {
+    let gone = false
+    fetchStoredState().then((r) => {
+      if (gone || !r) return
+      setScn((prev) => {
+        const next = mergeState(prev, prev ? { fog: r.fog } : r)
+        if (r.fog) api.current?.setFog(next.fog)
+        return next
+      })
+    })
+    return () => { gone = true }
+  }, [])
+
   useEffect(() => {
     if (import.meta.env.DEV) window.__fcsPush = onCars // lets tests drive the map without a feed
     return subscribeFeed({
@@ -75,6 +89,8 @@ export function ControlRoom() {
       pipeline: (p) => setPulse((x) => ({ ...x, [p.stage]: Date.now() })),
       zone: (z) => {
         api.current?.zone(z)
+        // Zones report the visibility they were opened in: keep the fog tile in step with the road.
+        if (z.visibility_m) setScn((prev) => (prev && prev.fog.visibility_m !== z.visibility_m ? mergeState(prev, { fog: { ...prev.fog, visibility_m: z.visibility_m } }) : prev))
         setZones((m) => {
           const next = new Map(m)
           if (z.type === 'zone_open') next.set(z.zone_id, z)

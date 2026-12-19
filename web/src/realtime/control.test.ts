@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_STATE, cleanToken, mergeState } from './control'
+import { DEFAULT_STATE, cleanToken, mergeState, parseStoredState } from './control'
 
 vi.mock('aws-amplify', () => ({ Amplify: { configure: vi.fn() } }))
 vi.mock('aws-amplify/data', () => ({ events: { connect: vi.fn() } }))
@@ -28,5 +28,13 @@ describe('mergeState', () => {
   it('puts the clock back to zero when AWS reports the scenario stopped', () => {
     const running = mergeState(null, { status: 'RUNNING', elapsed_s: 296 })
     expect(mergeState(running, { status: 'STOPPED' }).elapsed_s).toBe(0)
+  })
+
+  it('reads the flat fog record the AWS control Lambda stores', () => {
+    expect(parseStoredState({ status: 'STOPPED', fog_from: '120', fog_to: '135', fog_vis: '20' })).toEqual({
+      status: 'STOPPED',
+      fog: { km_from: 120, km_to: 135, visibility_m: 20 },
+    })
+    expect(parseStoredState({ status: 'IDLE' })).toEqual({ status: 'IDLE' })
   })
 })

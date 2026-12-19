@@ -55,3 +55,24 @@ export async function control(verb: Verb, body?: object): Promise<Partial<Scenar
   if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
   return json as Partial<ScenarioState>
 }
+
+/** The AWS control Lambda stores the scenario flat (fog_from, fog_to, fog_vis as strings). */
+export function parseStoredState(r: Record<string, unknown>): Partial<ScenarioState> {
+  const out: Partial<ScenarioState> = {}
+  if (typeof r.status === 'string') out.status = r.status as ScenarioState['status']
+  const from = Number(r.fog_from), to = Number(r.fog_to), vis = Number(r.fog_vis)
+  if (r.fog_vis !== undefined && Number.isFinite(from) && Number.isFinite(to) && Number.isFinite(vis)) out.fog = { km_from: from, km_to: to, visibility_m: vis }
+  return out
+}
+
+/** Read the stored scenario (AWS only, needs the demo token). Null when it can't be read. */
+export async function fetchStoredState(): Promise<Partial<ScenarioState> | null> {
+  const base = controlBase()
+  if (!base || feedSource() !== 'aws' || !demoToken.get()) return null
+  try {
+    const res = await fetch(`${base}/state`, { headers: { 'x-demo-token': demoToken.get() } })
+    return res.ok ? parseStoredState(await res.json()) : null
+  } catch {
+    return null
+  }
+}
