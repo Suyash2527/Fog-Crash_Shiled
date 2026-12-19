@@ -11,7 +11,7 @@
   --color-sodium: #FFD23F;
   --color-hazard: #FF3B30;
   --color-clear: #34C77B;
-  --color-fog: oklch(85% 0.012 250 / 0.10);
+  --color-fog: rgb(244 244 242 / 0.10);
 
   --font-display: "Overpass", "IBM Plex Sans Devanagari", sans-serif;
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif;
@@ -48,7 +48,7 @@
   --sodium: #FFD23F;
   --hazard: #FF3B30;
   --clear: #34C77B;
-  --fog: oklch(85% 0.012 250 / 0.10);
+  --fog: rgb(244 244 242 / 0.10);
   /* spacing scale: 4 8 12 16 24 32 48 64 96 128 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
@@ -74,183 +74,32 @@ h1, h2, h3, .display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
   line-height: 1.05;
-  font-weight: 700;
+  font-weight: 800;
   margin: 0;
 }
 
-/* 3% film grain over every screen, so flat blacks read as night air rather than a blank screen */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  pointer-events: none;
-  opacity: 0.03;
-  background: url("/grain.png") repeat;
-  background-size: 128px 128px;
-}
 
-:focus-visible {
-  outline: 1px solid var(--sodium);
-  outline-offset: 2px;
-}
-
-.num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-.maplibregl-ctrl-attrib {
-  background: oklch(15.3% 0.010 255.4 / 0.7) !important;
-  color: var(--muted);
-}
-.maplibregl-ctrl-attrib a {
-  color: var(--muted) !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .live-dot {
-    animation: none !important;
-  }
-}
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-.live-dot {
-  animation: live-pulse 2s ease-in-out infinite;
-}
-
-.vignette {
-  background: radial-gradient(ellipse at center, transparent 55%, oklch(15.3% 0.010 255.4 / 0.65) 100%);
-}
-.km-label {
-  font-size: 14px;
-  color: var(--muted);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.km-label--hot {
-  color: var(--text);
-}
-.fog-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.fog-label span:first-child {
-  font-size: 14px;
-  letter-spacing: 0.3em;
-  color: oklch(85% 0.012 250 / 0.75);
-}
-.fog-label span:last-child {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-@media (max-width: 767px) {
-  .maplibregl-ctrl-bottom-right {
-    bottom: 84px !important;
-  }
-}
-
-.fog-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
-
-/* ---------- control room ---------- */
-/* Fixed zones that never overlap: header, status band, map + alert rail, demo/pipeline bar.
-   Phones and tablets stack them alert-first and the page scrolls. */
-.cr-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-areas: "head" "kpis" "map" "rail" "foot";
-}
-.cr-head { grid-area: head; background: var(--ink); }
-.cr-kpis { grid-area: kpis; background: var(--ink); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.km-label { font-size: 14px; color: var(--muted); letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
+.km-label--hot { color: var(--text); }
+.fog-label { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; white-space: nowrap; }
+.fog-label span:first-child { font-size: 14px; letter-spacing: .3em; color: var(--muted); }
+.fog-label span:last-child { font-size: 14px; color: var(--muted); }
+.fog-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+.cr-grid { display: grid; }
+.cr-head { grid-area: head; }
+.cr-kpis { grid-area: kpis; }
 .cr-map { grid-area: map; }
-.cr-rail { grid-area: rail; background: var(--ink); }
-.cr-foot { grid-area: foot; background: var(--ink); }
-@media (min-width: 1024px) {
-  .cr-grid {
-    height: 100%;
-    grid-template-columns: minmax(0, 1fr) 420px;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "head head" "kpis kpis" "map rail" "foot foot";
-  }
-}
-@media (min-width: 1440px) { .cr-grid { grid-template-columns: minmax(0, 1fr) 460px; } }
-
-/* Calm control room (chosen 18 Dec): air instead of dividers between the four numbers. */
-.cr-kpi { padding-block: 24px; }
-@media (min-width: 1024px) { .cr-kpi { padding-block: 28px; } }
-
-
-.cr-btn {
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 16px;
-  color: var(--text);
-  background: transparent;
-  transition: border-color 160ms var(--ease-move), background-color 160ms var(--ease-move);
-}
-.cr-btn:hover { border-color: var(--muted); }
-.cr-btn--primary { background: var(--sodium); border-color: var(--sodium); color: var(--ink); font-weight: 600; }
-.cr-btn--primary:hover { filter: brightness(1.08); }
-
-/* the newest, worst alert gets a hazard edge and one slow pulse (under 2 Hz, per control-room guidance) */
-.cr-alert--top { background: linear-gradient(90deg, color-mix(in oklch, var(--hazard) 14%, transparent), transparent 70%); animation: cr-pulse 1.6s var(--ease-move) 2; }
-@keyframes cr-pulse { 50% { background-color: color-mix(in oklch, var(--hazard) 8%, transparent); } }
-
-/* a dark falloff at the edges of the map; ink only, no hue */
-.cr-vignette { background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(18 19 20 / 0.55) 100%); }
-.cr-live { animation: cr-live 2s var(--ease-move) infinite; }
-@keyframes cr-live { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .cr-live, .cr-alert--top { animation: none; } }
-
-/* ---------- shared page nav ---------- */
-.site-nav { display: flex; gap: var(--s1); font-size: 14px; }
-.site-nav__link {
-  white-space: nowrap;
-  padding: 6px 10px;
-  border-radius: 2px;
-  color: var(--muted);
-  border: 1px solid transparent;
-  transition: color 160ms var(--ease-move), border-color 160ms var(--ease-move);
-}
-.site-nav__link:hover { color: var(--text); }
-.site-nav__link.is-current { color: var(--text); border-color: var(--line); }
-/* AA-sized hit area on touch screens */
-@media (pointer: coarse) { .site-nav__link { padding: 10px 12px; } }
-@media (max-width: 420px) { .site-nav { font-size: 13px; gap: 0; } .site-nav__link { padding-inline: 8px; } }
-
-/* Phones: the Visibility tile already names the fog stretch, so the map label would only crowd the road. */
+.cr-rail { grid-area: rail; }
+.cr-foot { grid-area: foot; }
+@media (min-width: 1024px) { .cr-grid { height: 100%; } }
 @media (max-width: 600px) { .fog-label { display: none; } }
-
-/* Motion: the meter slides instead of jumping; pages cross-fade with a short lift (View Transitions). */
+.site-nav { display: flex; }
+.site-nav__link { white-space: nowrap; color: var(--muted); transition: color 200ms, background-color 200ms; }
 .cr-meter { transition: transform 600ms var(--ease-move); }
-::view-transition-old(root) { animation: vt-out 180ms var(--ease-exit) both; }
-::view-transition-new(root) { animation: vt-in 320ms var(--ease-enter) both; }
+.drv-track { transition: transform 600ms var(--ease-move); }
+::view-transition-old(root) { animation: vt-out 200ms var(--ease-exit) both; }
+::view-transition-new(root) { animation: vt-in 500ms var(--ease-enter) both; }
 @keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .cr-meter { transition: none; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-}
-
-/* Driver screen */
-.drv-pill { border: 1px solid currentColor; border-radius: 999px; }
-.drv-track { transition: transform 900ms var(--ease-move); }
-@media (prefers-reduced-motion: reduce) { .drv-track { transition: none; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(12px); filter: blur(8px); } }

@@ -24,6 +24,7 @@ import {
   zoneDrawn,
 } from './chapters'
 import { SiteNav } from '../ui/SiteNav'
+import { useBlurRise } from '../ui/useBlurRise'
 import { Fog } from './Fog'
 import { PHOTOS, src, srcSet } from './photos'
 import { PhotoCredit } from './PhotoCredit'
@@ -57,6 +58,7 @@ const TRACE = [
 ] as const
 
 export function StoryPage() {
+  const rise = useBlurRise()
   const [ready, setReady] = useState(false)
   const [chapter, setChapter] = useState(0)
   const runRef = useRef<HTMLElement>(null)
@@ -70,7 +72,7 @@ export function StoryPage() {
   useEffect(() => {
     const run = runRef.current
     const canvas = canvasRef.current
-    if (!run || !canvas) return
+    if (!run || !canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let cancelled = false
     let started = false
     const load = () => {
@@ -162,7 +164,7 @@ export function StoryPage() {
           return
         }
         // Lenis smooth scroll lives on /story only.
-        const lenis = new Lenis({ lerp: 0.1 })
+        const lenis = new Lenis({ lerp: 0.1, anchors: true })
         lenis.on('scroll', ScrollTrigger.update)
         const tick = (t: number) => lenis.raf(t * 1000)
         gsap.ticker.add(tick)
@@ -173,9 +175,9 @@ export function StoryPage() {
           type: 'lines',
           mask: 'lines',
           autoSplit: true,
-          onSplit: (self) => gsap.from(self.lines, { yPercent: 110, duration: 0.9, stagger: 0.07, ease: ENTER }),
+          onSplit: (self) => gsap.from(self.lines, { y: 12, opacity: 0, filter: 'blur(8px)', duration: 0.5, stagger: 0.04, ease: ENTER }),
         })
-        gsap.from('.hero__still', { scale: 1.06, opacity: 0, duration: 1.4, ease: ENTER })
+        gsap.from('.hero__still', { opacity: 0, duration: 0.5, ease: ENTER })
         gsap.from('.hero__lede, .hero__plate, .hero__cue', { opacity: 0, duration: 0.6, delay: 0.35, stagger: 0.07, ease: ENTER })
 
         // Signature moment 3: one pinned scene, scrubbed.
@@ -215,6 +217,7 @@ export function StoryPage() {
         <SiteNav />
       </header>
 
+      <main>
       <section className="hero">
         <img
           className="hero__still"
@@ -246,10 +249,9 @@ export function StoryPage() {
             <span className="hero__plate-time">02:14 IST</span>
             <span className="hero__plate-hot">vis 40 m</span>
           </p>
-          <h1 className="hero__title">Fog hides the stop ahead. We say it out loud, in time.</h1>
+          <h1 className="hero__title">See nothing.<br />Hear it in time.</h1>
           <p className="hero__lede">
-            Fog Crash Shield watches traffic on the Yamuna Expressway through AWS. When cars stop dead inside fog, the driver
-            behind hears a warning and a safe speed, seconds before the fog would show them anything.
+            A truck stops at km 127. The next driver sees only fog. Fog Crash Shield turns live traffic into a spoken warning, before the danger comes into view.
           </p>
           <div className="hero__cues">
             <a className="hero__cue num" href="#run">Scroll to drive · km 110</a>
@@ -301,9 +303,7 @@ export function StoryPage() {
               <motion.div
                 key={ch.n}
                 className="chapter"
-                initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } }}
-                exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.7, 0, 0.84, 0] } }}
+                {...rise}
               >
                 <ChapterBody c={ch} />
               </motion.div>
@@ -317,10 +317,7 @@ export function StoryPage() {
             <motion.div
               className="drv-mini"
               aria-hidden="true"
-              initial={{ opacity: 0, y: 24, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              {...rise}
             >
               <span className="drv-mini__lead">Driver's phone · Slow to</span>
               <span className="drv-mini__num">40</span>
@@ -410,6 +407,7 @@ export function StoryPage() {
         </Link>
       </section>
 
+      </main>
       <footer className="foot">
         <span>Team CodeVerse · Winter Hacks 2026</span>
         <span>Built on AWS, region ap-south-1 · Models made in Blender · Type: Overpass, IBM Plex</span>
