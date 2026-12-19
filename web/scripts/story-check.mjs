@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { writeFile } from 'node:fs/promises'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const page = await browser.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))

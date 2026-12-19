@@ -198,8 +198,8 @@ export function DriveScreen() {
             className="drv-clear"
             {...rise}
           >
-            <div className="flex items-center gap-3 font-display text-[28px] font-extrabold text-clear">
-              <span className="inline-block h-3 w-3 rounded-full bg-clear" aria-hidden="true" />
+            <div className={`flex items-center gap-3 font-display text-[28px] font-extrabold ${status === 'live' ? 'text-clear' : 'text-muted'}`}>
+              <span className={`inline-block h-3 w-3 rounded-full ${status === 'live' ? 'bg-clear' : 'bg-muted'}`} aria-hidden="true" />
               {status === 'live' ? t.clear : t.offline}
             </div>
             <div className="flex flex-col items-center">

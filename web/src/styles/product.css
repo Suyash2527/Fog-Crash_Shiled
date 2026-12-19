@@ -184,3 +184,22 @@ button, select { cursor: pointer; }
   .drv-start-actions .pill { min-height: 48px; padding: 12px 24px; }
   .drv-clear { grid-template-columns: 1fr 1fr; gap: 24px; }
 }
+
+/* Inside a danger zone the whole phone turns signal red: the one state that must be impossible
+   to miss at arm's length. Ink on #FF3B30 is 5.1:1 (AA). Caution stays calm yellow on ink. */
+.drv--danger { background: var(--hazard); color: var(--ink); --signal: var(--ink); transition: background-color 500ms var(--ease-move); }
+.drv--danger .drv-connection,
+.drv--danger .drv-footer,
+.drv--danger .drv-spoken,
+.drv--danger .drv-actual > span:first-child,
+.drv--danger .drv-actual > .num,
+.drv--danger .number-stat__unit,
+.drv--danger .text-muted { color: var(--ink); }
+.drv--danger .drv-connection .bg-clear { background: var(--ink); }
+.drv--danger .drv-alert-label { background: var(--ink); color: var(--hazard); box-shadow: none; animation: none; }
+.drv--danger .drv-distance p { font: 800 40px/1.1 var(--font-display); }
+.drv--danger .pill { background: var(--ink); color: var(--text); }
+.drv--danger .drv-languages { background: var(--ink); }
+.drv--danger .drv-languages button { color: var(--text); }
+.drv--danger .drv-languages button[aria-pressed='true'] { background: var(--text); color: var(--ink); }
+.drv--danger :focus-visible { outline-color: var(--ink); }

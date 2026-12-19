@@ -8,7 +8,7 @@ const phase = process.argv[2] || 'after'
 const base = process.env.QA_URL || 'http://127.0.0.1:5173'
 const out = new URL(`../screenshots/${phase}/`, import.meta.url)
 await mkdir(out, { recursive: true })
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
 const context = await browser.newContext()
 const errors = []
 const page = await context.newPage()
@@ -43,7 +43,7 @@ await command('pause')
 await capture('control-danger', sizes)
 await page.getByRole('button', { name: 'Show on map', exact: true }).first().click()
 await capture('control-map-action', [[1440, 900]])
-if (phase === 'after') {
+if (phase !== 'before') {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(base)
   await page.getByRole('button', { name: 'Show on map', exact: true }).first().click()
@@ -60,7 +60,7 @@ await page.waitForFunction(() => document.querySelector('main')?.textContent.inc
 await page.waitForTimeout(1200)
 await command('pause')
 await capture('drive-danger', [...sizes, [844, 390]])
-if (phase === 'after') {
+if (phase !== 'before') {
   if (await page.getByRole('navigation', { name: 'Pages' }).count()) errors.push('Driver navigation remains after starting')
   await page.getByRole('button', { name: 'हिन्दी', exact: true }).click()
   await command('resume')
@@ -68,6 +68,11 @@ if (phase === 'after') {
   await command('pause')
   await capture('drive-hindi', [[390, 844], [844, 390]])
   await page.getByRole('button', { name: 'English', exact: true }).click()
+  await command('resume')
+  await page.getByText('DANGER · STOPPED TRAFFIC', { exact: true }).waitFor({ timeout: 120000 })
+  await page.waitForTimeout(1200)
+  await command('pause')
+  await capture('drive-inside-zone', [...sizes, [844, 390]])
   await command('resume')
   await page.getByText('Road ahead is clear', { exact: true }).waitFor({ timeout: 120000 })
   await command('pause')
@@ -83,7 +88,7 @@ await capture('story-hero', sizes)
 await page.getByRole('link', { name: 'Skip the drive', exact: true }).click()
 await page.waitForTimeout(1500)
 await capture('story-explanation', sizes)
-if (phase === 'after') {
+if (phase !== 'before') {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     await page.goto(`${base}/story`)

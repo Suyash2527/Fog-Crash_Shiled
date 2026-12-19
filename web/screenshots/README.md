@@ -15,6 +15,17 @@
 
 Both folders also contain the clear state, driver setup, and story explanation. The after folder adds Hindi, natural warning clearance, the deferred mobile map action, reduced motion, and the fog/truck/warning chapters at both sizes. Intermediate iterations are retained in control-pass and driver-pass.
 
+## Final (after review, 19 December 2026)
+
+[final/](final/) holds the shipped look at 1440x900, 390x844 and 844x390, captured with `scripts/visual-check.mjs final` (headless, audio muted). Changes after the Astra pass: inside a danger zone the whole driver screen turns signal red with ink text (5.1:1 contrast) so it cannot be missed at arm's length, a new `drive-inside-zone` capture, and the clear state no longer shows "Offline" in green.
+
+| Screen | Desktop | Phone |
+| --- | --- | --- |
+| Control room, danger | [1440](final/control-danger-1440x900.png) | [390](final/control-danger-390x844.png) |
+| Driver, warning ahead | [1440](final/drive-danger-1440x900.png) | [390](final/drive-danger-390x844.png) · [landscape](final/drive-danger-844x390.png) |
+| Driver, inside the zone | [1440](final/drive-inside-zone-1440x900.png) | [390](final/drive-inside-zone-390x844.png) · [landscape](final/drive-inside-zone-844x390.png) |
+| Story, warning chapter | [1440](final/story-warning-1440x900.png) | [390](final/story-warning-390x844.png) |
+
 ## Validation
 
 - `npm test`: 11 files, 32 tests passed. No tests deleted, skipped, or rewritten.
