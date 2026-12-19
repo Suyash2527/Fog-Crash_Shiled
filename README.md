@@ -80,7 +80,7 @@ cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 
 cd web && npm install
 cp .env.example .env.local                                # sets VITE_LOCAL_FEED
 npm run dev                                               # http://localhost:5173
-npm test                                                  # Vitest (33 tests)
+npm test                                                  # Vitest (35 tests)
 # open http://localhost:5173 for the control room and http://localhost:5173/drive for the driver
 # screen (tap Start drive to allow sound). Locally the whole pipeline runs inside the simulator.
 ```
