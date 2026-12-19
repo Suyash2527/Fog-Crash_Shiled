@@ -24,5 +24,11 @@ if [[ -f .amplify-app-id ]]; then
   aws amplify delete-app --app-id "$(cat .amplify-app-id)" --region "$REGION" >/dev/null && rm -f .amplify-app-id
   echo "Deleted the Amplify app"
 fi
+# The shutdown Lambda's role is kept on purpose by the stack (see infra/template.yaml); remove it now.
+for ROLE in $(aws iam list-roles --query "Roles[?starts_with(RoleName, '${STACK}-ShutdownRole')].RoleName" --output text); do
+  aws iam detach-role-policy --role-name "$ROLE" --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole 2>/dev/null || true
+  aws iam delete-role-policy --role-name "$ROLE" --policy-name delete-fog-crash-shield 2>/dev/null || true
+  aws iam delete-role --role-name "$ROLE" && echo "Deleted IAM role $ROLE"
+done
 rm -f web/.env.local
 echo "Done. Nothing from Fog Crash Shield is left running (the \$20 budget alarm stays)."

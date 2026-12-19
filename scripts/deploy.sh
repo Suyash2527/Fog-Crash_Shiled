@@ -17,6 +17,7 @@ fi
 OVERRIDES=("ApiKeyExpiresEpoch=${EXPIRES}" "DemoToken=$(cat .demo-token)")
 if [[ -f .amplify-app-id ]]; then
   OVERRIDES+=("MapsAllowedReferer=https://main.$(cat .amplify-app-id).amplifyapp.com/*")
+  OVERRIDES+=("AllowedOrigin=https://main.$(cat .amplify-app-id).amplifyapp.com")
 fi
 
 sam build -t infra/template.yaml
