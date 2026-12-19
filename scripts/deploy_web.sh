@@ -32,7 +32,7 @@ rm -f web-dist.zip
 (cd web/dist && zip -qr ../../web-dist.zip .)
 
 read -r JOB_ID UPLOAD_URL < <(aws amplify create-deployment --app-id "$APP_ID" --branch-name "$BRANCH" \
-  --region "$REGION" --query '[jobId,zipUploadUrl]' --output text)
+  --region "$REGION" --query '[jobId,zipUploadUrl]' --output text | tr -d '\r')   # aws.exe on Windows ends lines with CRLF
 curl --fail --silent --show-error -H "Content-Type: application/zip" -T web-dist.zip "$UPLOAD_URL"
 aws amplify start-deployment --app-id "$APP_ID" --branch-name "$BRANCH" --job-id "$JOB_ID" --region "$REGION" >/dev/null
 
