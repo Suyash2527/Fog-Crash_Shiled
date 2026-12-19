@@ -12,7 +12,7 @@ EXPIRES=$(( ( $(date +%s) / 86400 + 30 ) * 86400 ))
 
 # Demo control token: generated once, kept in a git-ignored file so redeploys reuse it.
 if [[ ! -f .demo-token ]]; then
-  LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > .demo-token
+  { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > .demo-token; } || true   # tr exits on SIGPIPE
 fi
 OVERRIDES=("ApiKeyExpiresEpoch=${EXPIRES}" "DemoToken=$(cat .demo-token)")
 if [[ -f .amplify-app-id ]]; then
