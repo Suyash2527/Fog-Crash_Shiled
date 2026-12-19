@@ -9,11 +9,14 @@ cd "$(dirname "$0")/.."
 REGION="${AWS_REGION:-ap-south-1}"
 BRANCH="main"
 NEW_APP=0
+# SPA fallback: any path that is not a real asset gets index.html. Every file type in web/dist must be
+# listed, or Amplify serves index.html for it (the road .geojson, .glb models, draco .wasm, map worker .mjs).
+RULES='[{"source":"</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|wasm|png|txt|svg|woff|woff2|ttf|map|json|geojson|glb|gltf|bin|hdr|webp|avif|mp3|mp4|webm)$)([^.]+$)/>","target":"/index.html","status":"200"}]'
 
 if [[ ! -f .amplify-app-id ]]; then
   APP_ID="$(aws amplify create-app --name fcs-web --region "$REGION" \
     --tags project=fog-crash-shield \
-    --custom-rules '[{"source":"</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|mp3)$)([^.]+$)/>","target":"/index.html","status":"200"}]' \
+    --custom-rules "$RULES" \
     --query app.appId --output text)"
   echo "$APP_ID" > .amplify-app-id
   aws amplify create-branch --app-id "$APP_ID" --branch-name "$BRANCH" --region "$REGION" >/dev/null
@@ -21,6 +24,7 @@ if [[ ! -f .amplify-app-id ]]; then
   echo "Created Amplify app $APP_ID"
 fi
 APP_ID="$(cat .amplify-app-id)"
+aws amplify update-app --app-id "$APP_ID" --region "$REGION" --custom-rules "$RULES" >/dev/null   # keep the rules current
 
 if [[ "$NEW_APP" == 1 ]]; then
   echo "Redeploying the stack so the maps key allows https://$BRANCH.$APP_ID.amplifyapp.com"

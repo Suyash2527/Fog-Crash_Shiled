@@ -54,4 +54,6 @@ fi
 
 chmod +x "$_bin"/* 2>/dev/null || true
 export PATH="$_bin:$PATH"
+# Git Bash rewrites args that look like POSIX paths; keep CloudWatch log groups (/aws/lambda/...) as they are.
+export MSYS2_ARG_CONV_EXCL="/aws/"
 unset _root _bin _la _p _jq _sam

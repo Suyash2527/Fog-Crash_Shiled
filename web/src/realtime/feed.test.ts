@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dispatch } from './feed'
+import { dispatch, unwrap } from './feed'
 
 vi.mock('aws-amplify', () => ({ Amplify: { configure: vi.fn() } }))
 vi.mock('aws-amplify/data', () => ({ events: { connect: vi.fn() } }))
@@ -36,5 +36,18 @@ describe('dispatch', () => {
     dispatch({ type: 'cars' }, h)
     dispatch({ type: 'unknown' }, h)
     expect([h.cars, h.pipeline, h.state, h.reset].every((f) => f.mock.calls.length === 0)).toBe(true)
+  })
+})
+
+describe('unwrap', () => {
+  it('opens the Amplify Events envelope', () => {
+    const msg = { type: 'cars', ts: 1, cars: [] }
+    expect(unwrap({ id: 'x', type: 'data', event: msg })).toEqual(msg)
+    expect(unwrap({ id: 'x', type: 'data', event: JSON.stringify(msg) })).toEqual(msg)
+  })
+  it('passes a bare message or JSON string through', () => {
+    const msg = { type: 'reset' }
+    expect(unwrap(msg)).toEqual(msg)
+    expect(unwrap(JSON.stringify(msg))).toEqual(msg)
   })
 })
