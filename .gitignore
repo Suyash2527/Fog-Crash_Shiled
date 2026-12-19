@@ -27,3 +27,7 @@ web/.env.local
 
 # Windows shims written by scripts/win-env.sh
 .tools/
+
+# intermediate screenshot iterations from the UI pass
+web/screenshots/control-pass/
+web/screenshots/driver-pass/

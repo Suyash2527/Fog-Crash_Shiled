@@ -3,6 +3,7 @@ Every call needs the header x-demo-token. Scenario state lives at pk="SCENARIO",
 from __future__ import annotations
 
 import base64
+import hmac
 import json
 import logging
 import os
@@ -138,13 +139,19 @@ def state(c) -> dict:
     return resp(200, {"status": flat.get("status", "IDLE"), **flat})
 
 
+def clean_token(value: str | None) -> str:
+    """A pasted token often brings spaces, quotes or Markdown backticks with it; drop them."""
+    return (value or "").strip().strip("`'\"").strip()
+
+
 def handler(event, context=None):
     method = (event.get("requestContext", {}).get("http", {}).get("method") or "GET").upper()
     path = (event.get("rawPath") or "/").strip("/")
     if method == "OPTIONS":
         return resp(204, {})
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-    if headers.get("x-demo-token") != os.environ.get("DEMO_TOKEN") or not os.environ.get("DEMO_TOKEN"):
+    expected = clean_token(os.environ.get("DEMO_TOKEN"))
+    if not expected or not hmac.compare_digest(clean_token(headers.get("x-demo-token")), expected):
         return resp(401, {"error": "missing or wrong x-demo-token"})
     raw = event.get("body") or ""
     if event.get("isBase64Encoded"):

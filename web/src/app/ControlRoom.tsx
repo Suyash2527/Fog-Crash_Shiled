@@ -4,13 +4,14 @@
 // graphics): fixed zones that never overlap the map, the overview and alarms top-left, decision
 // numbers shown against their thresholds, red kept for danger only, and every alarm labelled in
 // words and shape as well as colour. Notes: docs/UX-REVIEW.md.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CountTo } from '../ui/CountTo'
-import { MapView, type MapApi } from '../map/MapView'
-import { isCarsEvent } from '../map/layers/cars'
+import { AlertItem, NumberStat, Pill } from '../ui/Primitives'
+import { useBlurRise } from '../ui/useBlurRise'
+import type { MapApi } from '../map/MapView'
+import { isCarsEvent, type CarsEvent } from '../map/layers/cars'
 import type { ConnectionStatus } from '../realtime/events'
-import { control, controlBase, demoToken, type Verb } from '../realtime/control'
+import { control, controlBase, demoToken, fetchStoredState, mergeState, type Verb } from '../realtime/control'
 import { feedSource, subscribeFeed, type DriverMsg, type ScenarioState, type ZoneMsg } from '../realtime/feed'
 import { clock, summarise, type Stats } from '../ui/stats'
 import { SiteNav } from '../ui/SiteNav'
@@ -22,6 +23,7 @@ declare global {
 }
 
 const SOURCE_LABEL = { aws: 'AWS', local: 'Local simulator', none: 'No feed' } as const
+const MapView = lazy(() => import('../map/MapView').then(m => ({ default: m.MapView })))
 const STAGES = ['simulator', 'kinesis', 'detector', 'geofence', 'forecast'] as const
 const STAGE_LABEL: Record<(typeof STAGES)[number], string> = {
   simulator: 'Simulator',
@@ -33,7 +35,10 @@ const STAGE_LABEL: Record<(typeof STAGES)[number], string> = {
 type FeedItem = { id: string; ts: number; text: string; tone: 'hazard' | 'clear' | 'sodium' }
 
 export function ControlRoom() {
+  const rise = useBlurRise()
   const api = useRef<MapApi | null>(null)
+  const latestCars = useRef<CarsEvent | null>(null)
+  const pendingKm = useRef<number | null>(null)
   const source = feedSource()
   const [status, setStatus] = useState<ConnectionStatus>(source === 'none' ? 'closed' : 'connecting')
   const [stats, setStats] = useState<Stats | null>(null)
@@ -51,10 +56,25 @@ export function ControlRoom() {
 
   const onCars = useCallback((data: unknown) => {
     if (!isCarsEvent(data)) return
+    latestCars.current = data
     api.current?.push(data)
     const st = summarise(data.ts, data.cars)
     setStats(st)
     setTrend((t) => [...t, st.north.mean].slice(-120))
+  }, [])
+
+  // On AWS the feed sends no scenario state, so read the stored fog once (presenters have the token).
+  useEffect(() => {
+    let gone = false
+    fetchStoredState().then((r) => {
+      if (gone || !r) return
+      setScn((prev) => {
+        const next = mergeState(prev, prev ? { fog: r.fog } : r)
+        if (r.fog) api.current?.setFog(next.fog)
+        return next
+      })
+    })
+    return () => { gone = true }
   }, [])
 
   useEffect(() => {
@@ -69,6 +89,8 @@ export function ControlRoom() {
       pipeline: (p) => setPulse((x) => ({ ...x, [p.stage]: Date.now() })),
       zone: (z) => {
         api.current?.zone(z)
+        // Zones report the visibility they were opened in: keep the fog tile in step with the road.
+        if (z.visibility_m) setScn((prev) => (prev && prev.fog.visibility_m !== z.visibility_m ? mergeState(prev, { fog: { ...prev.fog, visibility_m: z.visibility_m } }) : prev))
         setZones((m) => {
           const next = new Map(m)
           if (z.type === 'zone_open') next.set(z.zone_id, z)
@@ -89,6 +111,7 @@ export function ControlRoom() {
         if (d.type === 'advisory' && d.speak && d.text) addLog({ id: `drv-${d.ts}`, ts: d.ts, tone: 'sodium', text: `Driver hears: "${d.text}"` })
       },
       reset: () => {
+        latestCars.current = null
         api.current?.clear()
         setZones(new Map())
         setDriver(null)
@@ -98,10 +121,19 @@ export function ControlRoom() {
     })
   }, [onCars])
 
+  // On AWS nothing streams the scenario clock, so count it here while the run is going.
+  const ticking = source === 'aws' && scn?.status === 'RUNNING'
+  useEffect(() => {
+    if (!ticking) return
+    const id = setInterval(() => setScn((s) => (s && s.status === 'RUNNING' ? { ...s, elapsed_s: Math.min(s.duration_s, s.elapsed_s + s.speed) } : s)), 1000)
+    return () => clearInterval(id)
+  }, [ticking])
+
   const run = async (verb: Verb, body?: object) => {
     setErr(null)
     try {
-      setScn(await control(verb, body))
+      const r = await control(verb, body)
+      setScn((prev) => mergeState(prev, r))
     } catch (e) {
       setErr((e as Error).message)
     }
@@ -119,29 +151,31 @@ export function ControlRoom() {
   return (
     <div className="cr h-full w-full overflow-y-auto bg-ink text-text lg:overflow-hidden">
       <a href="#cr-alerts" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-sodium focus:px-3 focus:py-2 focus:text-ink">Skip to alerts</a>
-      <div className="cr-grid">
+      <main className="cr-grid" aria-label="Highway control room">
         {/* 1 · header: identity, connection, clock, pages */}
-        <header className="cr-head flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-4 py-3 lg:px-6">
-          <h1 className="font-display text-lg font-extrabold lg:text-xl">Fog Crash Shield</h1>
-          <span className="hidden text-sm text-muted xl:inline">Yamuna Expressway · Greater Noida to Agra · 165 km</span>
-          <span className="ml-auto flex items-center gap-2 text-sm" aria-live="polite">
-            <span className={`inline-block h-2.5 w-2.5 rounded-full ${live ? 'cr-live bg-clear' : status === 'retrying' ? 'bg-sodium' : 'bg-muted'}`} aria-hidden="true" />
+        <header className="cr-head">
+          <div className="cr-brand">
+            <svg className="cr-mark" viewBox="0 0 32 40" fill="none" aria-hidden="true"><path d="M8 4 3 36M24 4l5 32M16 4v8m0 8v8m0 8v4" stroke="currentColor" strokeWidth="2" /></svg>
+            <div><h1>Fog Crash Shield</h1><p className="cr-route">Yamuna Expressway · Noida → Agra · 165 km</p></div>
+          </div>
+          <span className="cr-connection" aria-live="polite">
+            <i className={live ? 'bg-clear' : status === 'retrying' ? 'bg-sodium' : 'bg-muted'} aria-hidden="true" />
             <span className={live ? 'text-text' : 'text-muted'}>{live ? 'Live' : status === 'retrying' ? 'Reconnecting' : 'Waiting for feed'}</span>
-            <span className="hidden text-muted sm:inline">· {scn?.backend === 'local-aws' ? 'Local AWS emulator' : SOURCE_LABEL[source]}</span>
+            <span className="text-muted">· {scn?.backend === 'local-aws' ? 'Local AWS emulator' : SOURCE_LABEL[source]}</span>
           </span>
-          <span className="num text-xl" title="Scenario clock" aria-label={`Scenario clock ${scn ? clock(scn.elapsed_s) : 'not started'}`}>
+          <div className="cr-clock"><span className="eyebrow">Scenario</span><span className="num" title="Scenario clock" aria-label={`Scenario clock ${scn ? clock(scn.elapsed_s) : 'not started'}`}>
             {scn ? clock(scn.elapsed_s) : '--:--'}
-          </span>
+          </span></div>
           <SiteNav className="w-full justify-end sm:w-auto" />
         </header>
 
         {/* 2 · the four decision numbers, each against its threshold */}
-        <section className="cr-kpis grid grid-cols-2 border-b border-line lg:grid-cols-4" aria-label="Road status">
+        <section className="cr-kpis grid grid-cols-2 lg:grid-cols-4" aria-label="Road status">
           <Kpi
             label="Danger zones"
-            value={String(zones.size)}
-            state={zones.size ? 'hazard' : 'clear'}
-            note={zones.size ? `Stopped traffic inside fog` : 'Road clear. None open.'}
+            value={live ? String(zones.size) : '–'}
+            state={zones.size ? 'hazard' : live ? 'clear' : undefined}
+            note={zones.size ? `Stopped traffic inside fog` : live ? 'Road clear. None open.' : 'Waiting for live road data'}
             icon={zones.size ? <IconAlert /> : <IconCheck />}
           />
           <Kpi
@@ -169,31 +203,30 @@ export function ControlRoom() {
         </section>
 
         {/* 3 · map, never covered by panels */}
-        <section className="cr-map relative min-h-[56svh] border-b border-line lg:min-h-0 lg:border-b-0 lg:border-r" aria-label="Live map">
-          <MapView onReady={(a) => (api.current = a)} />
-          <div className="cr-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+        <section className="cr-map relative" aria-label="Live map">
+          <VisibleMap onReady={(a) => {
+            api.current = a
+            if (scn) a.setFog(scn.fog)
+            for (const z of zones.values()) a.zone(z)
+            if (latestCars.current) a.push(latestCars.current)
+            if (pendingKm.current !== null) { a.flyToKm(pendingKm.current); pendingKm.current = null }
+          }} />
           <Legend />
-          <div className="absolute right-3 top-3 flex gap-2">
+          <div className="map-actions">
             <MapBtn onClick={() => api.current?.overview()}>Whole road</MapBtn>
             {stats?.driver && <MapBtn onClick={() => api.current?.follow('driver')}>Follow test driver</MapBtn>}
           </div>
-          {source === 'none' && !stats && (
-            <div className="absolute inset-x-4 top-16 max-w-[480px] rounded border border-line bg-asphalt p-6 text-base leading-relaxed text-muted lg:left-6">
-              <h2 className="mb-3 text-2xl text-text">No live feed yet.</h2>
-              Start the local simulator with <code className="num text-sodium">python -m functions.simulator.serve</code> and set{' '}
-              <code className="num text-sodium">VITE_LOCAL_FEED=http://localhost:8787/events</code> in <code className="num">web/.env.local</code>, or deploy to AWS.
-            </div>
-          )}
         </section>
 
         {/* 4 · right rail: alerts first, then what the driver hears, then the log */}
         <aside className="cr-rail flex flex-col lg:overflow-y-auto" aria-label="Alerts and events">
           <Panel id="cr-alerts" title="Alerts" count={open.length || undefined}>
+            <p className="sr-only" aria-live="assertive" aria-atomic="true">{open[0] ? `DANGER. Stopped traffic from km ${open[0].km_lo.toFixed(1)} to ${open[0].km_hi.toFixed(1)}. Traffic ${open[0].speed_kmh.toFixed(0)} km/h. Visibility ${open[0].visibility_m} metres.` : ''}</p>
             {open.length === 0 ? (
-              <div className="flex gap-3 p-4">
+              <div className="cr-empty">
                 <span className="mt-0.5 text-clear"><IconCheck /></span>
                 <p className="text-base leading-relaxed text-muted">
-                  <span className="text-text">All clear.</span> A danger zone opens when traffic in a 500 m stretch inside fog drops below 30 km/h.
+                  <span className="text-text">{live ? 'All clear.' : 'Waiting for feed.'}</span> {live ? 'A danger zone opens when traffic in a 500 m stretch inside fog drops below 30 km/h.' : 'Road conditions are unconfirmed until the feed connects.'}
                 </p>
               </div>
             ) : (
@@ -203,29 +236,30 @@ export function ControlRoom() {
                   <motion.li
                     key={z.zone_id}
                     layout="position"
-                    className="cr-alert overflow-hidden border-t border-line first:border-t-0"
-                    initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={{ opacity: 0, height: 0, transition: { duration: 0.35, ease: [0.7, 0, 0.84, 0] } }}
-                    transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                    className="cr-alert"
+                    {...rise}
                   >
-                    <div className={`flex flex-col gap-2 p-4 ${i === 0 ? 'cr-alert--top' : ''}`}>
-                      <div className="flex items-center gap-2 text-sm">
+                    <AlertItem lead={i === 0}>
+                      <div className="alert-meta">
                         <span className="text-hazard"><IconAlert /></span>
-                        <span className="num font-semibold uppercase tracking-wide text-hazard">Danger</span>
-                        <span className="num text-muted">{z.zone_id} · {z.dir === 'N' ? 'to Noida' : 'to Agra'}</span>
-                        <span className="num ml-auto text-muted">{timeOf(z.ts)}</span>
+                        <strong>DANGER</strong>
+                        <span>{z.dir === 'N' ? 'to Noida' : 'to Agra'}</span>
+                        <time>{timeOf(z.ts)}</time>
                       </div>
-                      <p className="font-display text-xl font-extrabold leading-tight">
+                      <p className="alert-title">
                         Stopped traffic, km {z.km_lo.toFixed(1)} to {z.km_hi.toFixed(1)}
                       </p>
-                      <p className="num text-sm text-muted">
+                      <p className="alert-detail">
                         traffic {z.speed_kmh.toFixed(0)} km/h · visibility {z.visibility_m} m · drivers behind are being warned
                       </p>
-                      <button type="button" onClick={() => api.current?.flyToKm(z.km)} className="cr-btn mt-1 self-start">
+                      <Pill onClick={() => {
+                        if (api.current) api.current.flyToKm(z.km)
+                        else pendingKm.current = z.km
+                        if (window.innerWidth < 1024) document.querySelector('.cr-map')?.scrollIntoView({ behavior: 'instant', block: 'center' })
+                      }}>
                         Show on map
-                      </button>
-                    </div>
+                      </Pill>
+                    </AlertItem>
                   </motion.li>
                 ))}
                 </AnimatePresence>
@@ -235,11 +269,11 @@ export function ControlRoom() {
           </Panel>
 
           <Panel title="Test driver hears">
-            <div className="p-4" aria-live="polite">
+            <div className="cr-voice" aria-live="polite">
               {advising ? (
                 <>
                   <p className={`text-lg leading-snug ${driver.inside ? 'text-hazard' : 'text-sodium'}`}>&ldquo;{driver.text}&rdquo;</p>
-                  <div className="num mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-line bg-line">
+                  <div className="cr-facts">
                     <Fact label="advised" value={driver.advised_kmh !== undefined ? `${driver.advised_kmh}` : '–'} unit="km/h" strong />
                     <Fact label="driving at" value={stats?.driver ? stats.driver.speed_kmh.toFixed(0) : '–'} unit="km/h" />
                     <Fact label="stop ahead" value={driver.distance_m !== undefined ? `${Math.round(driver.distance_m)}` : '–'} unit="m" />
@@ -259,7 +293,7 @@ export function ControlRoom() {
           </Panel>
 
           <Panel title="Event log" grow>
-            <ol className="text-base">
+            <ol className="cr-log">
               {log.length === 0 && <li className="p-4 text-muted">Nothing yet. Events appear here, newest first.</li>}
               <AnimatePresence initial={false}>
               {log.map((l) => (
@@ -267,10 +301,7 @@ export function ControlRoom() {
                   key={l.id}
                   layout="position"
                   className="grid grid-cols-[auto_1fr] gap-x-3 border-t border-line px-4 py-3 leading-snug first:border-t-0"
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  {...rise}
                 >
                   <span className="num pt-0.5 text-sm text-muted">{timeOf(l.ts)}</span>
                   <span className={l.tone === 'hazard' ? 'text-hazard' : l.tone === 'clear' ? 'text-clear' : 'text-sodium'}>{l.text}</span>
@@ -313,20 +344,20 @@ export function ControlRoom() {
                 </select>
               </Field>
               {demoToken.needed() && <TokenField />}
-              {err && <span className="text-sm text-hazard" role="alert">{err}</span>}
+              {err && <span className="text-sm text-sodium" role="alert">{err}</span>}
             </div>
           ) : (
             <p className="text-sm text-muted">No control endpoint. Run the local simulator or deploy the stack.</p>
           )}
 
-          <ol className="num flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm lg:ml-auto lg:flex-nowrap" aria-label="AWS pipeline">
+          <ol className="cr-pipeline num" aria-label="AWS pipeline">
             <li className="mr-1 text-muted">AWS</li>
             {STAGES.map((s, i) => {
               const hot = pulse[s] && now - pulse[s] < 1500
               return (
                 <li key={s} className="flex items-center gap-2">
                   {i > 0 && <span className={`h-px w-3 transition-colors duration-300 ${hot ? 'bg-sodium' : 'bg-line'}`} aria-hidden="true" />}
-                  <span className={`rounded-sm border px-2 py-1 transition-colors duration-300 ${hot ? 'border-sodium text-sodium' : 'border-line text-muted'}`}>
+                  <span className={`cr-stage ${hot ? 'text-sodium' : 'text-muted'}`}>
                     {STAGE_LABEL[s]}
                   </span>
                 </li>
@@ -334,12 +365,29 @@ export function ControlRoom() {
             })}
           </ol>
         </footer>
-      </div>
+      </main>
     </div>
   )
 }
 
 const SELECT = 'rounded-sm border border-line bg-ink px-3 py-2 text-base text-text'
+
+// On phones the alert rail comes first. Load the map only as its own zone approaches.
+// The feed stays subscribed; onReady replays the current road state into the map.
+function VisibleMap({ onReady }: { onReady: (api: MapApi) => void }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect() }
+    }, { rootMargin: '128px' })
+    if (host.current) observer.observe(host.current)
+    return () => observer.disconnect()
+  }, [])
+  return <div ref={host} className="absolute inset-0">
+    {visible && <Suspense fallback={<p className="map-loading" role="status">Opening the live road…</p>}><MapView onReady={onReady} /></Suspense>}
+  </div>
+}
 
 const timeOf = (ts: number) => new Date(ts * (ts < 1e12 ? 1000 : 1)).toLocaleTimeString('en-IN', { hour12: false })
 
@@ -363,35 +411,20 @@ function Kpi(props: {
   const { label, value, unit, note, state, icon, meter, trend } = props
   return (
     <div className="cr-kpi relative flex min-w-0 flex-col gap-2 overflow-hidden border-line px-4 py-4 lg:px-6">
-      {/* When a tile turns red, it flashes once so the change is caught from across the room. */}
-      <AnimatePresence>
-        {state === 'hazard' && (
-          <motion.div
-            key="flash"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-hazard"
-            initial={{ opacity: 0.22 }}
-            animate={{ opacity: 0 }}
-            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-          />
-        )}
-      </AnimatePresence>
       <div className="flex items-center gap-2 text-sm text-muted">
         {icon && <span className={state ? TONE[state] : ''}>{icon}</span>}
         {label}
       </div>
-      <div className={`flex items-baseline gap-1.5 font-display text-[48px] font-extrabold leading-none tracking-[-0.03em] tabular-nums lg:text-[72px] ${state ? TONE[state] : 'text-text'}`}>
-        {/^\d+$/.test(value) ? <CountTo value={Number(value)} /> : value}
-        {unit && <span className="text-base font-normal text-muted">{unit}</span>}
-      </div>
+      <NumberStat value={value !== '–' && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value} unit={unit} className={state ? TONE[state] : 'text-text'} />
       {meter && (
         <div className="relative mt-1 h-1.5 rounded-sm bg-line" role="img" aria-label={`${meter.value} of ${meter.max}; ${meter.markLabel}`}>
           <div className="cr-meter absolute inset-y-0 left-0 w-full origin-left rounded-sm bg-sodium" style={{ transform: `scaleX(${Math.min(1, meter.value / meter.max)})` }} />
           <div className="absolute -top-1 h-3.5 w-px bg-text" style={{ left: `${(meter.mark / meter.max) * 100}%` }} title={meter.markLabel} />
         </div>
       )}
-      {trend && <Spark values={trend} />}
-      <div className="truncate text-sm text-muted">{note}</div>
+      {meter && <div className="cr-threshold"><span>50 m</span><span>Dense fog mark</span></div>}
+      {trend && <><Spark values={trend} /><div className="cr-threshold"><span>2 min trend</span><span>30 km/h threshold</span></div></>}
+      <div className="cr-kpi-note">{note}</div>
     </div>
   )
 }
@@ -410,19 +443,16 @@ function Spark({ values }: { values: number[] }) {
 
 function Fact({ label, value, unit, strong }: { label: string; value: string; unit?: string; strong?: boolean }) {
   return (
-    <div className="bg-asphalt px-3 py-2">
+    <div className={`cr-fact ${strong ? 'cr-fact--strong' : ''}`}>
       <div className="text-sm text-muted">{label}</div>
-      <div className={strong ? 'text-[32px] font-semibold leading-tight' : 'text-xl'}>
-        {value}
-        {unit && <span className="ml-1 text-sm text-muted">{unit}</span>}
-      </div>
+      <NumberStat value={value} unit={unit} />
     </div>
   )
 }
 
 function Legend() {
   return (
-    <div className="num absolute bottom-3 left-3 right-14 flex flex-wrap gap-x-4 gap-y-1 rounded-sm border border-line bg-ink/90 px-3 py-2 text-sm lg:right-auto lg:flex-col lg:gap-1.5" aria-label="Map legend">
+    <div className="map-legend num" aria-label="Map legend">
       <span className="flex items-center gap-2"><Dot c="var(--clear)" />flowing</span>
       <span className="flex items-center gap-2"><Dot c="var(--sodium)" />slowing</span>
       <span className="flex items-center gap-2"><Dot c="var(--hazard)" ring />stopped</span>
@@ -438,15 +468,15 @@ function Dot({ c, ring }: { c: string; ring?: boolean }) {
 
 function MapBtn({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="rounded-sm border border-line bg-ink/90 px-3 py-2 text-sm text-text transition-colors hover:border-muted">
+    <Pill onClick={onClick}>
       {children}
-    </button>
+    </Pill>
   )
 }
 
 function Panel({ id, title, count, grow, children }: { id?: string; title: string; count?: number; grow?: boolean; children: ReactNode }) {
   return (
-    <section id={id} className={`border-b border-line ${grow ? 'flex-1' : ''}`} aria-label={title}>
+    <section id={id} className={`cr-panel ${grow ? 'flex-1' : ''}`} aria-label={title}>
       <h2 className="flex items-center gap-2 px-4 pb-2 pt-4 text-sm font-semibold uppercase tracking-wide text-muted">
         {title}
         {count !== undefined && <span className="num rounded-sm bg-hazard px-1.5 text-ink">{count}</span>}
@@ -476,9 +506,9 @@ function IconCheck() {
 
 function Btn({ children, onClick, primary }: { children: ReactNode; onClick: () => void; primary?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={primary ? 'cr-btn cr-btn--primary' : 'cr-btn'}>
+    <Pill onClick={onClick} primary={primary}>
       {children}
-    </button>
+    </Pill>
   )
 }
 
@@ -489,6 +519,9 @@ function TokenField() {
       Demo token
       <input
         type="password"
+        name="fcs-demo-token"
+        autoComplete="off"
+        spellCheck={false}
         value={v}
         onChange={(e) => {
           setV(e.target.value)

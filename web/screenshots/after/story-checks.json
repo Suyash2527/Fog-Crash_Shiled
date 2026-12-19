@@ -1,0 +1,51 @@
+{
+  "errors": [],
+  "chapters": [
+    {
+      "width": 1440,
+      "label": "fog",
+      "title": "The fog comes in from the fields.",
+      "scroll": 2250
+    },
+    {
+      "width": 1440,
+      "label": "truck",
+      "title": "A truck stops dead. Nobody behind can see it.",
+      "scroll": 3150
+    },
+    {
+      "width": 1440,
+      "label": "warning",
+      "title": "Slow to 40. Then stop. Seventy metres to spare.",
+      "scroll": 5175
+    },
+    {
+      "width": 390,
+      "label": "fog",
+      "title": "The fog comes in from the fields.",
+      "scroll": 2110
+    },
+    {
+      "width": 390,
+      "label": "truck",
+      "title": "A truck stops dead. Nobody behind can see it.",
+      "scroll": 2954
+    },
+    {
+      "width": 390,
+      "label": "warning",
+      "title": "Slow to 40. Then stop. Seventy metres to spare.",
+      "scroll": 4853
+    }
+  ],
+  "frames": {
+    "medianMs": 6.099999999999454,
+    "p95Ms": 12.100000000000364,
+    "samples": 752,
+    "note": "Headless Chrome on this machine; not a physical mid-range laptop benchmark."
+  },
+  "focus": {
+    "text": "Skip to alerts",
+    "outline": "rgb(255, 210, 63)"
+  }
+}

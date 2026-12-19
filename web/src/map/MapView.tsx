@@ -155,11 +155,11 @@ export function MapView({ onReady }: { onReady: (api: MapApi) => void }) {
           push: (ev) => cars?.update(ev),
           flyToKm: (km, zoom = 14) => {
             following = null
-            map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: true })
+            map.flyTo({ center: road.pointAt(km), zoom, duration: 900, essential: false })
           },
           overview: () => {
             following = null
-            map.flyTo({ center: road.pointAt(128), zoom: 11.6, duration: 900, essential: true })
+            map.flyTo({ center: road.pointAt(128), zoom: 11.6, duration: 900, essential: false })
           },
           setFog,
           follow: (id) => {

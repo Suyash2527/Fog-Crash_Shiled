@@ -4,11 +4,27 @@
 
 Built during **Winter Hacks 2026** (17 to 20 Dec 2026) by team **CodeVerse**.
 
-> Status: **MVP built and tested locally** (Phases 1 to 4: live map, slowdown detection, danger zones, spoken driver warnings in English and Hindi, demo controls). The AWS stack is written and linted; first deploy is Saturday 19 Dec. The UI is deliberately simple for now. Plan: [`docs/PLAN.md`](docs/PLAN.md). Data and sources: [`docs/RESEARCH.md`](docs/RESEARCH.md).
+> **Live on AWS:** https://main.d1cpk0nvl9bfxu.amplifyapp.com (control room), [`/drive`](https://main.d1cpk0nvl9bfxu.amplifyapp.com/drive) (driver phone) and [`/story`](https://main.d1cpk0nvl9bfxu.amplifyapp.com/story) (the story in one scroll). The demo controls need the team's demo token; anyone can watch.
+>
+> Status (19 Dec 2026): all four phases built, deployed to `ap-south-1` and checked end to end in the browser: live map, slowdown detection, danger zones, spoken driver warnings in English and Hindi, demo controls. Plan: [`docs/PLAN.md`](docs/PLAN.md). Data and sources: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
-![Control room: two danger zones open at km 127, the test driver being warned 200 m out](docs/img/mvp-control-room.png)
+![Control room at the km 127 moment: one danger zone open, seven cars stopped, the test driver being warned 2.1 km out](docs/img/control-room-danger.png)
 
-<img src="docs/img/mvp-driver.png" alt="Driver screen: Slow to 20" width="240">
+<p>
+  <img src="docs/img/driver-warning.png" alt="Driver phone before the zone: caution, slow to 20, 1.9 km to stopped traffic" width="240">
+  &nbsp;
+  <img src="docs/img/driver-inside-zone.png" alt="Driver phone inside the zone: the whole screen turns red, danger, stopped traffic around you" width="240">
+</p>
+
+## Three screens
+
+| Route | For | What it shows |
+|---|---|---|
+| `/` | Highway operator | Four decision numbers against their thresholds, the live map, alerts worst first, what the test driver hears, the event log, demo controls and the AWS pipeline lighting up stage by stage. On a phone the alerts come first. |
+| `/drive` | The driver, phone on the dashboard | Advised speed next to your own speed, distance to the stop, a chime then the spoken warning (English or Hindi). Calm yellow before the zone; the whole screen turns red inside it. |
+| `/story` | Judges and visitors | A scroll story in 3D (Three.js, GSAP, Lenis): fog rolls in, a truck stops at km 127, the system catches it, the driver slows down. "Skip the drive" jumps to the explanation; reduced motion gets a still version. |
+
+Design: "Calm control room" in the road-sign graphite palette (caution yellow for slow, signal red only for danger, always with a word and a shape). Before/after and final screenshots: [`web/screenshots/`](web/screenshots/README.md).
 
 ## The problem
 
@@ -36,7 +52,7 @@ fcs-control (Function URL) ──► start / pause / reset / fog / language
 | AWS Amplify Hosting | Hosts the web app | 1 |
 | Lambda tumbling windows (`fcs-detector`) | 500 m segments, opens a zone under 30 km/h and 40% below the last minute | 2 |
 | Location geofences (`fcs-hazard`) | One carriageway polygon per danger zone | 2 |
-| Location `ForecastGeofenceEvents` + Amazon Polly (`fcs-driver`) | Distance to the zone ahead, safe speed for the visibility, voice in English or Hindi (Kajal) | 3 |
+| Location `ForecastGeofenceEvents` + Amazon Polly (`fcs-driver`) | Distance to the zone ahead, safe speed for the visibility, voice in English or Hindi (Kajal). If the forecast comes back empty (a zone that has just opened, or a car already inside), the Lambda falls back to the open zones in DynamoDB and measures along the road itself | 3 |
 | Lambda Function URL (`fcs-control`) | Demo controls behind a shared token | 4 |
 
 ## The scenario
@@ -55,7 +71,7 @@ Requirements: Python 3.12+, Node 20+.
 # 1. Backend: tests and the simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-pytest backend/tests -q                                   # 102 tests
+pytest backend/tests -q                                   # 117 tests
 
 # 2. Live local feed: the scenario at 1 Hz as Server-Sent Events
 cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 5 to fast-forward
@@ -64,7 +80,7 @@ cd backend && python -m functions.simulator.serve --port 8787   # add --speedup 
 cd web && npm install
 cp .env.example .env.local                                # sets VITE_LOCAL_FEED
 npm run dev                                               # http://localhost:5173
-npm test                                                  # Vitest (19 tests)
+npm test                                                  # Vitest (35 tests)
 # open http://localhost:5173 for the control room and http://localhost:5173/drive for the driver
 # screen (tap Start drive to allow sound). Locally the whole pipeline runs inside the simulator.
 ```
@@ -80,7 +96,7 @@ git clone -b claude/project-thread-b6lxjl https://github.com/Suyash2527/Fog-Cras
 cd Fog-Crash_Shiled
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -r backend\requirements-dev.txt
-.venv\Scripts\python -m pytest backend\tests -q          # 102 tests
+.venv\Scripts\python -m pytest backend\tests -q          # 117 tests
 
 # Window 1: the simulator (leave it running)
 cd backend
@@ -141,7 +157,9 @@ bash scripts/status.sh        # stack, streams, scenario state, fan-out logs
 bash scripts/deploy_web.sh    # Amplify Hosting manual deploy, prints the live URL
 ```
 
-Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. We deploy only for the Saturday-Sunday demo window and remove everything with `bash scripts/teardown.sh`; see [`docs/COST.md`](docs/COST.md) (expected $1 to $5).
+Every resource is named `fcs-*` and tagged `project=fog-crash-shield`. The stack stays up for the judging window (about $1 a day, mostly the two provisioned Kinesis shards, which bill whether or not the scenario runs; `bash scripts/sim.sh stop` stops the Lambda and Polly calls when nobody is watching) and is removed after judging with `bash scripts/teardown.sh`; see [`docs/COST.md`](docs/COST.md).
+
+On Windows the same scripts run from Git Bash: `scripts/win-env.sh` adds small shims for `sam`, `python3.12`, `jq` and `zip` (see [`docs/DEPLOY.md`](docs/DEPLOY.md)).
 
 > The road line in the repo is an approximate offline trace (`build_road.py --offline`, about 153 km) so the app runs before any AWS call. Rebuild it from Amazon Location Routes before the demo; the real expressway is about 165 km.
 
@@ -154,7 +172,8 @@ backend/localaws/     runs those Lambdas against the Moto AWS emulator (event wi
 backend/tests/        pytest
 infra/                SAM template and config
 scripts/              build_road, deploy, deploy_web, status
-web/                  Vite + React + TypeScript + Tailwind 4 + MapLibre GL
+web/                  Vite + React + TypeScript + Tailwind 4 + MapLibre GL + Three.js
+web/screenshots/      before/after and final screenshots, Lighthouse reports
 docs/PLAN.md          the build plan, phase by phase
 docs/RESEARCH.md      crash data, thresholds and their sources
 ```
@@ -163,9 +182,10 @@ docs/RESEARCH.md      crash data, thresholds and their sources
 
 - Map tiles and routing: Amazon Location Service. Map rendering: [MapLibre GL JS](https://maplibre.org/) (BSD-3).
 - Realtime client: [AWS Amplify JS](https://github.com/aws-amplify/amplify-js) (Apache-2.0).
-- Fonts: [Geist and Geist Mono](https://vercel.com/font) via Fontsource (SIL OFL 1.1).
+- Fonts: [Overpass](https://overpassfont.org/), [IBM Plex Sans, Mono and Sans Devanagari](https://www.ibm.com/plex/) via Fontsource (SIL OFL 1.1).
+- Story: [Three.js](https://threejs.org/) (MIT), [GSAP](https://gsap.com/) (standard no-charge license), [Lenis](https://lenis.darkroom.engineering/) (MIT).
 - UI: React, React Router, Tailwind CSS, Motion (MIT).
-- AI coding tools used: Claude Code (Anthropic).
+- AI coding tools used: Claude Code (Anthropic) and Codex (OpenAI) for the UI revamp pass.
 
 ## License
 

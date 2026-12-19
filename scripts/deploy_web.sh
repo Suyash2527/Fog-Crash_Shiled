@@ -31,7 +31,12 @@ if [[ "$NEW_APP" == 1 ]]; then
   bash scripts/deploy.sh
 fi
 
-(cd web && npm ci && npm run build)
+# npm ci wipes node_modules first, which fails on Windows (and breaks the app) while a dev server
+# holds a native module open; reinstall only when the lockfile changed.
+if [[ ! -f web/node_modules/.package-lock.json || web/package-lock.json -nt web/node_modules/.package-lock.json ]]; then
+  (cd web && npm ci)
+fi
+(cd web && npm run build)
 rm -f web-dist.zip
 (cd web/dist && zip -qr ../../web-dist.zip .)
 
