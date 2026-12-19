@@ -22,6 +22,10 @@ python3.12 -m venv .venv && source .venv/bin/activate && pip install -r backend/
 bash scripts/preflight.sh        # read-only; every line should say "ok"
 ```
 
+### On Windows
+
+Install with winget (`Amazon.AWSCLI`, `Amazon.SAM-CLI`, `Python.Python.3.12`, `OpenJS.NodeJS.LTS`, `jqlang.jq`) and Git for Windows, then run every `bash scripts/...` command below in **Git Bash**. The scripts source `scripts/win-env.sh`, which finds SAM, jq and Python 3.12, adds a small `zip` stand-in and keeps `/aws/lambda/...` names intact. Nothing else changes.
+
 ## 2. Budget alarm and region smoke test (3 min)
 
 ```bash
