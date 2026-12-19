@@ -24,4 +24,9 @@ describe('mergeState', () => {
     expect(mergeState(running, { status: 'PAUSED' }).elapsed_s).toBe(95)
     expect(mergeState(running, { fog: { km_from: 120, km_to: 135, visibility_m: 80 } }).fog.visibility_m).toBe(80)
   })
+
+  it('puts the clock back to zero when AWS reports the scenario stopped', () => {
+    const running = mergeState(null, { status: 'RUNNING', elapsed_s: 296 })
+    expect(mergeState(running, { status: 'STOPPED' }).elapsed_s).toBe(0)
+  })
 })

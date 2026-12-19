@@ -19,6 +19,8 @@ export function mergeState(prev: ScenarioState | null, r: Partial<ScenarioState>
   const base = prev ?? DEFAULT_STATE
   const next = { ...base, ...r, fog: { ...base.fog, ...(r.fog ?? {}) } }
   if (r.status === 'RUNNING' && base.status !== 'RUNNING' && base.status !== 'PAUSED' && r.elapsed_s === undefined) next.elapsed_s = 0
+  // AWS answers reset with { status: 'STOPPED' } and no clock: the scenario is back at the start.
+  if ((r.status === 'STOPPED' || r.status === 'IDLE') && r.elapsed_s === undefined) next.elapsed_s = 0
   return next
 }
 
