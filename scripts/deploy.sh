@@ -2,6 +2,7 @@
 # Build and deploy the SAM stack, then write web/.env.local from the stack outputs.
 # Usage (repo root): bash scripts/deploy.sh
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 cd "$(dirname "$0")/.."
 
 REGION="${AWS_REGION:-ap-south-1}"
@@ -11,7 +12,7 @@ EXPIRES=$(( ( $(date +%s) / 86400 + 30 ) * 86400 ))
 
 # Demo control token: generated once, kept in a git-ignored file so redeploys reuse it.
 if [[ ! -f .demo-token ]]; then
-  LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > .demo-token
+  { LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > .demo-token; } || true   # tr exits on SIGPIPE
 fi
 OVERRIDES=("ApiKeyExpiresEpoch=${EXPIRES}" "DemoToken=$(cat .demo-token)")
 if [[ -f .amplify-app-id ]]; then

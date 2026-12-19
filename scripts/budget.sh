@@ -2,6 +2,7 @@
 # $20 monthly cost budget "fcs-20-usd" with email alerts at 50%, 80% and 100% of actual spend.
 # Safe to run twice. Usage: ALERT_EMAIL=you@example.com bash scripts/budget.sh
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 : "${ALERT_EMAIL:?set ALERT_EMAIL to the address that should get budget alerts}"
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT

@@ -2,6 +2,7 @@
 # Proves every risky service works in ap-south-1 and cleans up after itself. Prints PASS/FAIL per line.
 # Usage (repo root): bash scripts/smoke.sh
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 REGION="${AWS_REGION:-ap-south-1}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"; aws location delete-geofence-collection --collection-name fcs-smoke --region "$REGION" >/dev/null 2>&1' EXIT
 pass() { echo "PASS  $1"; }
@@ -31,8 +32,8 @@ if aws polly synthesize-speech --engine neural --voice-id Kajal --language-code 
      --text "कोहरे में आगे दुर्घटना" --region "$REGION" "$TMP/k.mp3" >/dev/null 2>"$TMP/e" \
    && [[ "$(wc -c < "$TMP/k.mp3")" -gt 1024 ]]; then pass "Polly neural Kajal hi-IN"; else fail "Polly neural Kajal hi-IN" "$(head -c 200 "$TMP/e")"; fi
 
-# 4. AppSync Events.
-aws appsync list-apis --api-type EVENTS --region "$REGION" >/dev/null 2>"$TMP/e" && pass "AppSync Events" || fail "AppSync Events" "$(head -c 200 "$TMP/e")"
+# 4. AppSync Events (list-apis lists Event APIs; GraphQL APIs are list-graphql-apis).
+aws appsync list-apis --region "$REGION" >/dev/null 2>"$TMP/e" && pass "AppSync Events" || fail "AppSync Events" "$(head -c 200 "$TMP/e")"
 
 # 5. Managed Flink (stretch goal only).
 aws kinesisanalyticsv2 list-applications --region "$REGION" >/dev/null 2>"$TMP/e" && pass "Managed Flink API" || fail "Managed Flink API" "$(head -c 200 "$TMP/e")"

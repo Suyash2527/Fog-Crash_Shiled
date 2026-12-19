@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Quick health check of the deployed stack. Usage (repo root): bash scripts/status.sh
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 REGION="${AWS_REGION:-ap-south-1}"
 STACK="fog-crash-shield"
 

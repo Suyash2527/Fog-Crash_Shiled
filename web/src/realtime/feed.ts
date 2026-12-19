@@ -68,6 +68,17 @@ export function feedSource(): FeedSource {
   return 'none'
 }
 
+/** Amplify's AppSync Events client delivers `{ id, type: 'data', event }`; the local feed sends the
+ * message itself. Return the message either way (parsing it if it is still a JSON string). */
+export function unwrap(data: unknown): unknown {
+  const msg = typeof data === 'string' ? JSON.parse(data) : data
+  if (typeof msg === 'object' && msg !== null && 'event' in msg) {
+    const ev = (msg as { event: unknown }).event
+    return typeof ev === 'string' ? JSON.parse(ev) : ev
+  }
+  return msg
+}
+
 /** Route one message from either transport to the right handler. */
 export function dispatch(data: unknown, h: FeedHandlers) {
   if (typeof data !== 'object' || data === null) return
@@ -97,7 +108,7 @@ export function subscribeFeed(h: FeedHandlers): () => void {
   const source = feedSource()
   const route = (d: unknown) => {
     try {
-      dispatch(typeof d === 'string' ? JSON.parse(d) : d, h)
+      dispatch(unwrap(d), h)
     } catch {
       /* ignore a malformed message */
     }
