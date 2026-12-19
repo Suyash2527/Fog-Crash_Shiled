@@ -2,6 +2,7 @@
 # Checks this machine is ready to deploy. Read-only: creates nothing in AWS.
 # Usage (repo root): bash scripts/preflight.sh
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 REGION="${AWS_REGION:-ap-south-1}"
 ok() { printf '  \033[32mok\033[0m    %s\n' "$1"; }
 bad() { printf '  \033[31mfix\033[0m   %s\n' "$1"; BAD=1; }

@@ -24,3 +24,6 @@ web/.env.local
 .DS_Store
 !.env.example
 .demo-token
+
+# Windows shims written by scripts/win-env.sh
+.tools/

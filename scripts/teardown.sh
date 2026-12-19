@@ -3,6 +3,7 @@
 # DynamoDB, maps key, logs, audio bucket) and the Amplify app. Keeps the budget alarm.
 # Usage (repo root): bash scripts/teardown.sh            (asks to confirm)
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 cd "$(dirname "$0")/.."
 REGION="${AWS_REGION:-ap-south-1}"
 STACK="fog-crash-shield"

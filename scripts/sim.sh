@@ -2,6 +2,7 @@
 # Run the scenario on AWS: start | pause | resume | stop | status. (Phase 4 replaces this with the control panel.)
 # Usage (repo root): bash scripts/sim.sh start
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 REGION="${AWS_REGION:-ap-south-1}"
 set_status() {
   aws dynamodb put-item --table-name fcs-state --region "$REGION" \

@@ -2,6 +2,7 @@
 # Proves every risky service works in ap-south-1 and cleans up after itself. Prints PASS/FAIL per line.
 # Usage (repo root): bash scripts/smoke.sh
 set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 REGION="${AWS_REGION:-ap-south-1}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"; aws location delete-geofence-collection --collection-name fcs-smoke --region "$REGION" >/dev/null 2>&1' EXIT
 pass() { echo "PASS  $1"; }

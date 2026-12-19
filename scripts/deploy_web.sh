@@ -4,6 +4,7 @@
 # then redeploys the stack so the maps key allows the Amplify domain.
 # Usage (repo root): bash scripts/deploy_web.sh
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 cd "$(dirname "$0")/.."
 REGION="${AWS_REGION:-ap-south-1}"
 BRANCH="main"

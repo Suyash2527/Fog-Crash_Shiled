@@ -2,6 +2,7 @@
 # Build and deploy the SAM stack, then write web/.env.local from the stack outputs.
 # Usage (repo root): bash scripts/deploy.sh
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/win-env.sh"
 cd "$(dirname "$0")/.."
 
 REGION="${AWS_REGION:-ap-south-1}"
