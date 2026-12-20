@@ -163,6 +163,14 @@ On Windows the same scripts run from Git Bash: `scripts/win-env.sh` adds small s
 
 > The road line in the repo is an approximate offline trace (`build_road.py --offline`, about 153 km) so the app runs before any AWS call. Rebuild it from Amazon Location Routes before the demo; the real expressway is about 165 km.
 
+### Scaling and the automatic shutdown
+
+- **Scale out:** each Kinesis shard takes 1,000 records a second, about 1,000 cars reporting once a second. Deploy with `--parameter-overrides ShardCount=N` (or switch the streams to on-demand) for a real highway network; Lambda, DynamoDB on-demand and AppSync Events scale on their own.
+- **Nothing is lost:** a Kinesis batch that still fails after its retries is parked in the `fcs-failed-events` SQS queue instead of being dropped.
+- **Alarms:** `fcs-car-stream-lag`, `fcs-car-stream-throttled`, `fcs-failed-events` and `fcs-lambda-errors` in CloudWatch say when to add shards or look at logs. `bash scripts/status.sh` prints them.
+- **Locked down:** the control URL only answers the Amplify site (and localhost), and still needs the demo token.
+- **Self-shutdown:** on `ShutdownAt` (default 24 Dec 2026, 11 PM IST) EventBridge Scheduler runs `fcs-shutdown`, which deletes the Amplify app and the Kinesis streams, empties the audio bucket and deletes the whole stack, so spending stops on its own. `bash scripts/shutdown_check.sh` checks it without deleting anything. Afterwards `bash scripts/teardown.sh` removes the one leftover (a free IAM role).
+
 ## Repo layout
 
 ```
